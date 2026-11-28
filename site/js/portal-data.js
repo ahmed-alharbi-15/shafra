@@ -115,6 +115,12 @@ const PortalData = {
       assignee: data.assignee ? Number(data.assignee) : null, items: data.items.map((i) => i.text)
     } })));
   },
+  updateTask(taskId, data) {
+    return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId, { method: 'PATCH', body: {
+      title: data.title, project: data.project, due: data.due, priority: data.priority,
+      assignee: data.assignee ? Number(data.assignee) : null
+    } })));
+  },
   completeTask(taskId) {
     return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId + '/complete', { method: 'POST' })));
   },
