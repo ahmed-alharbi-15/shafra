@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
-from ..models import Task, User
+from ..models import STAFF, Task, User
 from ..schemas import DeleteMe, EmailChange, LoginIn, MeUpdate, PasswordChange, RegisterIn, TokenOut, UserOut
 from ..security import create_access_token, get_current_user, hash_password, verify_password
 from ..serializers import user_out
@@ -52,6 +52,8 @@ def update_me(data: MeUpdate, user: User = Depends(get_current_user), db: Sessio
         if field == "name":
             value = value.strip()
         if field in ("domains", "languages"):
+            if user.role not in STAFF:
+                raise HTTPException(status_code=403, detail="المجالات واللغات للموظفين فقط.")
             value = [str(x).strip() for x in value if str(x).strip()][:30]
         setattr(user, field, value)
     db.commit()
