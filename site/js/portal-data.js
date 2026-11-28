@@ -115,6 +115,9 @@ const PortalData = {
       assignee: data.assignee ? Number(data.assignee) : null, items: data.items.map((i) => i.text)
     } })));
   },
+  completeTask(taskId) {
+    return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId + '/complete', { method: 'POST' })));
+  },
   deleteTask(taskId) {
     return this.run(async () => {
       await Auth.request('/api/tasks/' + taskId, { method: 'DELETE' });

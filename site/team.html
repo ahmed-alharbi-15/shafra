@@ -272,6 +272,9 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
         const opts = '<option value=""' + (t.assignee ? '' : ' selected') + '>مفتوحة للجميع</option>' + D.people.map((p) => '<option value="' + p.id + '"' + (p.id === t.assignee ? ' selected' : '') + '>' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
         controlsHtml += '<div style="border-top:1px solid #22262D;padding:12px 22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:10px;font-size:14px;color:#B4BAC4">المسؤول عن المهمة<select data-assign="' + t.id + '" style="min-height:40px;padding:0 10px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:14px">' + opts + '</select></label></div>';
       }
+      if (canEdit && st !== 'done') {
+        controlsHtml += '<div style="border-top:1px solid #22262D;padding:10px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span style="font-size:14px;color:#B4BAC4">خلصت كل الأعمال؟</span><button type="button" data-complete-task="' + t.id + '" style="min-height:40px;padding:0 18px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer">✓ أنجزت المهمة</button></div>';
+      }
       if (Auth.can('deleteTask', ME)) {
         controlsHtml += '<div style="border-top:1px solid #22262D;padding:10px 22px;display:flex;justify-content:flex-end"><button type="button" data-delete-task="' + t.id + '" style="min-height:40px;padding:0 16px;border-radius:10px;border:1px solid #6B2D2D;background:transparent;color:#FFB4B4;font-family:inherit;font-size:14px;cursor:pointer">حذف المهمة</button></div>';
       }
@@ -432,6 +435,15 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       showView('tasks');
       renderAll();
     }
+  });
+
+  // ---- أنجزت المهمة ----
+  document.addEventListener('click', async function (e) {
+    const btn = e.target.closest('[data-complete-task]');
+    if (!btn) return;
+    btn.disabled = true;
+    if (await D.completeTask(btn.getAttribute('data-complete-task'))) { updateCounts(); renderAll(); renderPeople(); }
+    else btn.disabled = false;
   });
 
   // ---- حذف مهمة (Owner والمشرف) ----

@@ -95,6 +95,20 @@ def claim(task_id: int, user: User = Depends(require("claimTask")), db: Session 
     return task_out(_load(task_id, db))
 
 
+@router.post("/{task_id}/complete", response_model=TaskOut)
+def complete_task(task_id: int, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    """«أنجزت المهمة»: يعلّم كل الأعمال منجزة (المسؤول عنها أو Owner/مشرف). مهمة بدون أعمال تتسجّل منجزة بعمل واحد."""
+    task = _load(task_id, db)
+    _can_work(task, user)
+    if not task.items:
+        task.items.append(TaskItem(text="إنجاز المهمة", done=True))
+    for it in task.items:
+        it.done = True
+    refresh_completion(task)
+    db.commit()
+    return task_out(_load(task_id, db))
+
+
 @router.post("/{task_id}/items", response_model=TaskOut, status_code=201)
 def add_item(task_id: int, data: ItemIn, user: User = Depends(require_staff), db: Session = Depends(get_db)):
     task = _load(task_id, db)
