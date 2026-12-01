@@ -153,6 +153,35 @@
           <span class="mono" style="font-size: 36px; color: var(--accent)"><span id="month-total"></span> <span style="font-size: 16px; color: #9AA1AC">ر.س</span></span>
         </div>
       </div>
+
+    <section id="works-admin" aria-labelledby="works-admin-h" style="display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> الموقع العام</p>
+        <h2 id="works-admin-h" style="margin: 0; font-size: 26px; font-weight: 700">الأعمال المعروضة</h2>
+        <p style="margin: 0; color: #9AA1AC; font-size: 14px">اللي تضيفه هنا يطلع في صفحة الأعمال والرئيسية. الأعمال غير المنشورة تبقى مخفية عن الزوار.</p>
+      </div>
+      <form id="work-form" class="pulse-border" style="padding: 22px; background: #15181D; border: 1px solid #262A31; border-radius: 16px; display: flex; flex-direction: column; gap: 16px" novalidate>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+          <label style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #B4BAC4">اسم العمل<input id="w-title" type="text" maxlength="200" placeholder="مثلاً: موقع مطعم الشرق" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; box-sizing: border-box; width: 100%"></label>
+          <label style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #B4BAC4">رابط العمل (اختياري)<input id="w-url" type="url" dir="ltr" placeholder="https://..." style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; box-sizing: border-box; width: 100%; text-align: right"></label>
+          <label style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #B4BAC4">رابط صورة الغلاف (اختياري)<input id="w-img" type="url" dir="ltr" placeholder="https://res.cloudinary.com/..." style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; box-sizing: border-box; width: 100%; text-align: right"></label>
+          <label style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #B4BAC4">التقنيات (اختياري)<input id="w-stack" type="text" dir="ltr" maxlength="300" placeholder="HTML · CSS · JS · FastAPI" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; box-sizing: border-box; width: 100%; text-align: right"></label>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #B4BAC4">وصف قصير<textarea id="w-desc" rows="2" maxlength="600" placeholder="وش سوى العمل ولمين" style="min-height: 72px; padding: 10px 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; box-sizing: border-box; width: 100%; resize: vertical"></textarea></label>
+        <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: center">
+          <legend style="padding: 0; margin-bottom: 8px; font-size: 14px; color: #B4BAC4">القسم (اختر واحد أو أكثر)</legend>
+          <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: #D7DBE1; cursor: pointer"><input type="checkbox" name="w-cat" value="site" checked style="width: 18px; height: 18px; margin: 0">موقع</label>
+          <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: #D7DBE1; cursor: pointer"><input type="checkbox" name="w-cat" value="app" style="width: 18px; height: 18px; margin: 0">تطبيق</label>
+          <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: #D7DBE1; cursor: pointer"><input type="checkbox" name="w-cat" value="dash" style="width: 18px; height: 18px; margin: 0">داشبورد</label>
+          <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: #D7DBE1; cursor: pointer"><input type="checkbox" name="w-cat" value="student" style="width: 18px; height: 18px; margin: 0">مشروع طلاب</label>
+          <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: #D7DBE1; cursor: pointer; margin-inline-start: auto"><input id="w-pub" type="checkbox" checked style="width: 18px; height: 18px; margin: 0">انشره الحين</label>
+        </fieldset>
+        <p id="w-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px"></p>
+        <div><button type="submit" style="min-height: 48px; padding: 0 24px; border-radius: 12px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 15px; font-family: inherit; cursor: pointer">أضف العمل</button></div>
+      </form>
+      <div id="work-list" style="display: flex; flex-direction: column; gap: 10px"></div>
+      <p id="work-empty" style="display: none; margin: 0; padding: 20px; text-align: center; color: #9AA1AC; background: #15181D; border: 1px solid #262A31; border-radius: 14px">ما أضفت أي عمل للحين. أول عمل تضيفه يطلع في صفحة الأعمال.</p>
+    </section>
     </div>
   </main>
 
@@ -279,6 +308,61 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
 
   renderAll();
 });
+</script>
+<script>
+(function () {
+  var R = Auth.ready || Promise.resolve();
+  R.then(function () {
+    var me = Auth.current();
+    var box = document.getElementById('works-admin');
+    if (!me || !Auth.can('viewAccounts', me)) { if (box) box.remove(); return; }
+    var CAT = { site: 'موقع', app: 'تطبيق', dash: 'داشبورد', student: 'مشروع طلاب' };
+    var list = document.getElementById('work-list'), empty = document.getElementById('work-empty'), err = document.getElementById('w-err');
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function showErr(m) { err.textContent = m || ''; err.style.display = m ? '' : 'none'; }
+    var btn = 'min-height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 13px; font-family: inherit; cursor: pointer';
+    function render(items) {
+      empty.style.display = items.length ? 'none' : '';
+      list.innerHTML = items.map(function (w) {
+        return '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; background: #15181D; border: 1px solid #262A31; border-radius: 14px">' +
+          '<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 600">' + esc(w.title) + '</span>' +
+          '<span style="font-size: 13px; color: #9AA1AC">' + (w.cats || []).map(function (c) { return esc(CAT[c] || c); }).join(' · ') + '</span></div>' +
+          '<span style="font-size: 12.5px; padding: 4px 10px; border-radius: 99px; ' + (w.is_published ? 'background: rgba(184,243,74,.14); color: var(--accent)' : 'background: #1E2228; color: #9AA1AC') + '">' + (w.is_published ? 'منشور' : 'مخفي') + '</span>' +
+          '<button type="button" data-toggle="' + w.id + '" data-pub="' + (w.is_published ? '1' : '0') + '" style="' + btn + '">' + (w.is_published ? 'إخفاء' : 'نشر') + '</button>' +
+          '<button type="button" data-del="' + w.id + '" style="' + btn + '; color: #FF8A8A; border-color: #4A2A2A">حذف</button></div>';
+      }).join('');
+    }
+    function load() { return Auth.request('/api/works/admin/all').then(render).catch(function (e) { showErr(e.message); }); }
+    load();
+    list.addEventListener('click', function (e) {
+      var t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.toggle) {
+        Auth.request('/api/works/' + t.dataset.toggle, { method: 'PATCH', body: { is_published: t.dataset.pub !== '1' } }).then(load).catch(function (x) { showErr(x.message); });
+      } else if (t.dataset.del) {
+        if (!confirm('تحذف هذا العمل نهائيًا؟ ما تقدر ترجعه.')) return;
+        Auth.request('/api/works/' + t.dataset.del, { method: 'DELETE' }).then(load).catch(function (x) { showErr(x.message); });
+      }
+    });
+    document.getElementById('work-form').addEventListener('submit', function (e) {
+      e.preventDefault(); showErr('');
+      var title = document.getElementById('w-title').value.trim();
+      var cats = Array.prototype.map.call(document.querySelectorAll('input[name="w-cat"]:checked'), function (c) { return c.value; });
+      if (!title) { showErr('اكتب اسم العمل.'); return; }
+      if (!cats.length) { showErr('اختر قسم واحد على الأقل.'); return; }
+      var url = document.getElementById('w-url').value.trim(), img = document.getElementById('w-img').value.trim();
+      if ((url && !/^https?:\/\//i.test(url)) || (img && !/^https?:\/\//i.test(img))) { showErr('الروابط لازم تبدأ بـ https://'); return; }
+      var body = {
+        slug: 'w-' + Date.now().toString(36), title: title, desc: document.getElementById('w-desc').value.trim(), cats: cats,
+        stack: document.getElementById('w-stack').value.trim(), live_url: url || null, image_url: img || null,
+        is_published: document.getElementById('w-pub').checked
+      };
+      var b = e.target.querySelector('button[type="submit"]'); b.disabled = true;
+      Auth.request('/api/works', { method: 'POST', body: body }).then(function () {
+        e.target.reset(); document.querySelector('input[name="w-cat"][value="site"]').checked = true; document.getElementById('w-pub').checked = true; return load();
+      }).catch(function (x) { showErr(x.message); }).then(function () { b.disabled = false; });
+    });
+  });
+})();
 </script>
 <script src="js/transition.js"></script>
 <script src="js/loading.js"></script>
