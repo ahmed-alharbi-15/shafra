@@ -184,17 +184,57 @@
     </section>
 
     <section id="requests-admin" aria-labelledby="requests-admin-h" style="display: flex; flex-direction: column; gap: 16px">
+      <style>
+        .rq-tile{background:#15181D;border:1px solid #262A31;border-radius:16px;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+        .rq-tile small{display:block;color:#9AA1AC;font-size:12.5px}
+        .rq-tile b{font-size:28px}
+        .rq-tile i{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-style:normal;font-size:16px}
+        .rq-chip{min-height:36px;padding:0 14px;border-radius:99px;border:1px solid #333943;background:transparent;color:#C9CED6;font-family:inherit;font-size:13px;cursor:pointer}
+        .rq-chip.on{background:var(--accent);border-color:var(--accent);color:#0D0F12;font-weight:700}
+        .rq-chip span{font-size:11.5px;opacity:.75;margin-inline-start:4px}
+        .rq-panel{display:grid;grid-template-columns:minmax(280px,400px) 1fr;gap:14px;align-items:start}
+        .rq-list{background:#15181D;border:1px solid #262A31;border-radius:18px;overflow-y:auto;max-height:640px}
+        .rq-row{display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid #262A31;cursor:pointer;position:relative;transition:background .15s;width:100%;background:transparent;border-inline:0;border-top:0;color:inherit;font-family:inherit;text-align:start}
+        .rq-row:hover{background:#191D23}
+        .rq-row.sel{background:#1B2027}
+        .rq-row.sel::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:3px;background:var(--accent)}
+        .rq-av{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:17px}
+        .rq-rb{min-width:0;flex:1}
+        .rq-rt{display:flex;justify-content:space-between;gap:8px;align-items:center}
+        .rq-rt strong{font-size:14.5px}
+        .rq-rt time{font-size:11.5px;color:#9AA1AC;white-space:nowrap}
+        .rq-snip{margin:2px 0 6px;font-size:13px;color:#9AA1AC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .rq-tag{font-size:11px;padding:2px 9px;border-radius:99px;display:inline-block}
+        .rq-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block;margin-inline-end:6px;box-shadow:0 0 8px var(--accent)}
+        .rq-detail{background:#15181D;border:1px solid #262A31;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:16px;position:sticky;top:16px}
+        .rq-dh{display:flex;gap:14px;align-items:center}
+        .rq-dh .rq-av{width:54px;height:54px;font-size:22px;border-radius:15px}
+        .rq-dh h3{margin:0;font-size:20px}
+        .rq-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
+        .rq-meta time{font-size:12.5px;color:#9AA1AC}
+        .rq-msg{background:#101317;border:1px solid #262A31;border-radius:14px;padding:16px 18px;font-size:15px;line-height:2;color:#D7DBE1;white-space:pre-wrap;margin:0}
+        .rq-contact{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px;border:1px dashed #333943;border-radius:14px}
+        .rq-btns{display:flex;flex-wrap:wrap;gap:8px}
+        .rq-btn{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid #333943;background:transparent;color:#C9CED6;font-family:inherit;font-size:13.5px;cursor:pointer;text-decoration:none}
+        .rq-btn:hover{background:#1E2228}
+        .rq-btn.pri{background:var(--accent);border-color:var(--accent);color:#0D0F12;font-weight:700}
+        .rq-btn.red{color:#FF8A8A;border-color:#4A2A2A;margin-inline-start:auto}
+        .rq-empty{padding:40px 16px;text-align:center;color:#9AA1AC;font-size:14px}
+        @media(max-width:860px){.rq-panel{grid-template-columns:1fr}.rq-detail{position:static}}
+      </style>
       <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px">
         <div style="display: flex; flex-direction: column; gap: 4px">
           <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> من صفحة تواصل</p>
           <h2 id="requests-admin-h" style="margin: 0; font-size: 22px; font-weight: 700">طلبات العملاء</h2>
         </div>
-        <input id="req-q" type="search" placeholder="ابحث بالاسم أو الرسالة أو التواصل" aria-label="بحث في الطلبات" style="min-height: 40px; width: min(100%, 300px); padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 13.5px; font-family: inherit; box-sizing: border-box">
+        <input id="req-q" type="search" placeholder="ابحث بالاسم أو الرسالة أو التواصل" aria-label="بحث في الطلبات" style="min-height: 42px; width: min(100%, 320px); padding: 0 14px; border-radius: 11px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 14px; font-family: inherit; box-sizing: border-box">
       </div>
-      <div id="req-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px"></div>
+      <div id="req-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px"></div>
       <div id="req-filters" role="group" aria-label="تصفية الطلبات" style="display: flex; flex-wrap: wrap; gap: 8px"></div>
-      <div id="req-list" style="display: flex; flex-direction: column; gap: 12px"></div>
-      <p id="req-empty" style="display: none; margin: 0; padding: 28px 16px; text-align: center; color: #9AA1AC; font-size: 14px; background: #15181D; border: 1px dashed #333943; border-radius: 14px">ما وصلنا أي طلب للحين.</p>
+      <div class="rq-panel">
+        <div id="req-list" class="rq-list"></div>
+        <div id="req-detail" class="rq-detail"></div>
+      </div>
     </section>
     </div>
   </main>
@@ -389,9 +429,9 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
       site: ['موقع', '#7CC4FF'], app: ['تطبيق', '#C79BFF'], dash: ['داشبورد', '#FFB547'],
       student: ['مشروع طلاب', '#6FE3A8'], support: ['خدمة عملاء', '#FF8FB1'], other: ['شي ثاني', '#B4BAC4']
     };
-    var list = document.getElementById('req-list'), empty = document.getElementById('req-empty');
+    var list = document.getElementById('req-list'), detail = document.getElementById('req-detail');
     var stats = document.getElementById('req-stats'), filters = document.getElementById('req-filters'), q = document.getElementById('req-q');
-    var all = [], filter = 'all', open = {};
+    var all = [], filter = 'all', sel = null, loaded = false;
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function ago(iso) {
       var m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -400,6 +440,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
       var h = Math.round(m / 60); if (h < 24) return 'قبل ' + h + ' س';
       var d = Math.round(h / 24); return d < 30 ? 'قبل ' + d + ' يوم' : new Date(iso).toLocaleDateString('en-GB');
     }
+    function full(iso) { var d = new Date(iso); return d.toLocaleDateString('en-GB') + ' · ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
     function waLink(c) {
       var n = String(c || '').replace(/[^\d+]/g, '');
       if (/@/.test(c) || n.replace(/\D/g, '').length < 9) return '';
@@ -407,23 +448,17 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
       if (/^0/.test(n)) n = '966' + n.slice(1); else if (/^5\d{8}$/.test(n)) n = '966' + n;
       return 'https://wa.me/' + n;
     }
-    var btn = 'display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 13px; border-radius: 9px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 12.5px; font-family: inherit; cursor: pointer; text-decoration: none';
-    function tile(label, n, color) {
-      return '<div style="padding: 14px 16px; background: #15181D; border: 1px solid #262A31; border-radius: 14px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12.5px; color: #9AA1AC">' + label + '</span><span class="mono" style="font-size: 26px; font-weight: 700; color: ' + color + '">' + n + '</span></div>';
+    function tile(label, n, color, icon, bg) {
+      return '<div class="rq-tile"><div><small>' + label + '</small><b class="mono" style="color:' + color + '">' + n + '</b></div><i style="background:' + bg + ';color:' + color + '">' + icon + '</i></div>';
     }
-    function chip(id, label, n) {
-      var on = filter === id;
-      return '<button type="button" data-f="' + id + '" aria-pressed="' + on + '" style="min-height: 36px; padding: 0 14px; border-radius: 99px; font-size: 13px; font-family: inherit; cursor: pointer; border: 1px solid ' + (on ? 'var(--accent)' : '#333943') + '; background: ' + (on ? 'var(--accent)' : 'transparent') + '; color: ' + (on ? '#0D0F12' : '#D7DBE1') + '; font-weight: ' + (on ? 700 : 500) + '">' + label + ' <span class="mono" style="font-size: 11.5px; opacity: .75">' + n + '</span></button>';
-    }
+    function chip(id, label, n) { return '<button type="button" class="rq-chip' + (filter === id ? ' on' : '') + '" data-f="' + id + '" aria-pressed="' + (filter === id) + '">' + label + '<span class="mono">' + n + '</span></button>'; }
+    function find(id) { return all.filter(function (r) { return r.id === id; })[0]; }
     function render() {
-      var fresh = all.filter(function (r) { return !r.is_read; });
+      var fresh = all.filter(function (r) { return !r.is_read; }).length;
       var support = all.filter(function (r) { return r.kind === 'support'; }).length;
-      stats.innerHTML = tile('كل الطلبات', all.length, '#F2F3F5') + tile('جديدة', fresh.length, 'var(--accent)') + tile('خدمة عملاء', support, '#FF8FB1') + tile('طلبات مشاريع', all.length - support, '#7CC4FF');
-      var h = chip('all', 'الكل', all.length) + chip('new', 'جديد', fresh.length);
-      Object.keys(TYPE).forEach(function (k) {
-        var n = all.filter(function (r) { return r.kind === k; }).length;
-        if (n) h += chip(k, TYPE[k][0], n);
-      });
+      stats.innerHTML = tile('كل الطلبات', all.length, '#F2F3F5', '▤', '#262A31') + tile('جديدة', fresh, 'var(--accent)', '●', '#2A3318') + tile('خدمة عملاء', support, '#FF8FB1', '☎', '#3A1E29') + tile('طلبات مشاريع', all.length - support, '#7CC4FF', '◈', '#1B2A3A');
+      var h = chip('all', 'الكل', all.length) + chip('new', 'جديد', fresh);
+      Object.keys(TYPE).forEach(function (k) { var n = all.filter(function (r) { return r.kind === k; }).length; if (n) h += chip(k, TYPE[k][0], n); });
       filters.innerHTML = h;
       var term = q.value.trim().toLowerCase();
       var items = all.filter(function (r) {
@@ -431,50 +466,36 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
         if (filter !== 'all' && filter !== 'new' && r.kind !== filter) return false;
         return !term || (r.name + ' ' + r.message + ' ' + (r.contact || '')).toLowerCase().indexOf(term) !== -1;
       });
-      empty.textContent = all.length ? 'ما فيه طلبات تطابق التصفية.' : 'ما وصلنا أي طلب للحين.';
-      empty.style.display = items.length ? 'none' : '';
-      list.innerHTML = items.map(function (r) {
+      if (!find(sel) || items.indexOf(find(sel)) === -1) sel = items.length ? items[0].id : null;
+      list.innerHTML = items.length ? items.map(function (r) {
         var t = TYPE[r.kind] || [r.kind, '#B4BAC4'];
-        var d = new Date(r.created_at);
-        var long = (r.message || '').length > 220 && !open[r.id];
-        var wa = waLink(r.contact), mail = /@/.test(r.contact || '') ? 'mailto:' + r.contact : '';
-        return '<article style="padding: 18px 20px; background: #15181D; border: 1px solid ' + (r.is_read ? '#262A31' : 'var(--accent)') + '; border-radius: 16px; display: flex; flex-direction: column; gap: 12px; position: relative">' +
-          '<div style="display: flex; align-items: center; gap: 12px">' +
-            '<span aria-hidden="true" style="flex: none; width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; background: ' + t[1] + '22; color: ' + t[1] + '">' + esc((r.name || '?').trim().charAt(0)) + '</span>' +
-            '<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1">' +
-              '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="font-size: 15.5px; font-weight: 700">' + esc(r.name) + '</span>' +
-              '<span style="font-size: 11.5px; padding: 3px 10px; border-radius: 99px; background: ' + t[1] + '1f; color: ' + t[1] + '">' + esc(t[0]) + '</span>' +
-              (r.is_read ? '' : '<span style="font-size: 11px; padding: 3px 9px; border-radius: 99px; background: var(--accent); color: #0D0F12; font-weight: 700">جديد</span>') + '</div>' +
-              '<span dir="ltr" style="align-self: flex-start; font-size: 12px; color: #9AA1AC; unicode-bidi: isolate" title="' + d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '">' + d.toLocaleDateString('en-GB') + ' · ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '</span>' +
-            '</div>' +
-            '<span style="flex: none; font-size: 12px; color: #9AA1AC">' + ago(r.created_at) + '</span>' +
-          '</div>' +
-          '<p style="margin: 0; font-size: 14px; line-height: 1.9; color: #D7DBE1; white-space: pre-wrap; padding: 12px 14px; background: #101317; border-radius: 12px' + (long ? '; max-height: 5.8em; overflow: hidden' : '') + '">' + esc(r.message) + '</p>' +
-          (long ? '<button type="button" data-more="' + r.id + '" style="' + btn + '; align-self: flex-start">عرض الكل</button>' : '') +
-          '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">' +
-            (r.contact ? '<span dir="ltr" class="mono" style="font-size: 13px; color: var(--accent); margin-inline-end: 4px">' + esc(r.contact) + '</span>' : '<span style="font-size: 12.5px; color: #9AA1AC">بدون وسيلة تواصل</span>') +
-            (wa ? '<a href="' + wa + '" target="_blank" rel="noopener" style="' + btn + '">رد واتساب</a>' : '') +
-            (mail ? '<a href="' + esc(mail) + '" style="' + btn + '">رد إيميل</a>' : '') +
-            (r.contact ? '<button type="button" data-copy="' + esc(r.contact) + '" style="' + btn + '">نسخ</button>' : '') +
-            '<span style="margin-inline-start: auto; display: flex; gap: 8px">' +
-              (r.is_read ? '' : '<button type="button" data-read="' + r.id + '" style="' + btn + '; border-color: var(--accent); color: var(--accent)">تم الاطلاع</button>') +
-              '<button type="button" data-del="' + r.id + '" style="' + btn + '; color: #FF8A8A; border-color: #4A2A2A">حذف</button>' +
-            '</span>' +
-          '</div></article>';
-      }).join('');
+        return '<button type="button" class="rq-row' + (r.id === sel ? ' sel' : '') + '" data-id="' + r.id + '"><span class="rq-av" style="background:' + t[1] + '22;color:' + t[1] + '">' + esc((r.name || '?').trim().charAt(0)) + '</span><div class="rq-rb"><div class="rq-rt"><strong>' + (r.is_read ? '' : '<span class="rq-dot"></span>') + esc(r.name) + '</strong><time>' + ago(r.created_at) + '</time></div><p class="rq-snip">' + esc((r.message || '').replace(/\s+/g, ' ')) + '</p><span class="rq-tag" style="background:' + t[1] + '1f;color:' + t[1] + '">' + esc(t[0]) + '</span></div></button>';
+      }).join('') : '<div class="rq-empty">' + (!loaded ? 'جاري التحميل…' : all.length ? 'ما فيه طلبات تطابق التصفية.' : 'ما وصلنا أي طلب للحين.') + '</div>';
+      var r = find(sel);
+      if (!r) { detail.innerHTML = '<div class="rq-empty">' + (all.length ? 'اختر طلب من القائمة' : 'لما يوصلنا طلب يظهر هنا.') + '</div>'; return; }
+      var t = TYPE[r.kind] || [r.kind, '#B4BAC4'], wa = waLink(r.contact), mail = /@/.test(r.contact || '') ? 'mailto:' + r.contact : '';
+      detail.innerHTML = '<div class="rq-dh"><span class="rq-av" style="background:' + t[1] + '22;color:' + t[1] + '">' + esc((r.name || '?').trim().charAt(0)) + '</span><div><h3>' + esc(r.name) + '</h3><div class="rq-meta"><span class="rq-tag" style="background:' + t[1] + '1f;color:' + t[1] + '">' + esc(t[0]) + '</span>' + (r.is_read ? '' : '<span class="rq-tag" style="background:var(--accent);color:#0D0F12;font-weight:700">جديد</span>') + '<time dir="ltr" style="unicode-bidi:isolate">' + full(r.created_at) + '</time></div></div></div>' +
+        '<p class="rq-msg">' + esc(r.message) + '</p>' +
+        '<div class="rq-contact"><span style="color:#9AA1AC;font-size:13px">وسيلة التواصل</span>' + (r.contact ? '<span dir="ltr" class="mono" style="color:var(--accent);font-size:14px">' + esc(r.contact) + '</span>' : '<span style="color:#9AA1AC;font-size:13px">بدون وسيلة تواصل</span>') + '</div>' +
+        '<div class="rq-btns">' + (wa ? '<a class="rq-btn pri" href="' + wa + '" target="_blank" rel="noopener">رد واتساب</a>' : '') + (mail ? '<a class="rq-btn pri" href="' + esc(mail) + '">رد إيميل</a>' : '') + (r.contact ? '<button type="button" class="rq-btn" data-copy="' + esc(r.contact) + '">نسخ</button>' : '') + (r.is_read ? '' : '<button type="button" class="rq-btn" data-read="' + r.id + '">تم الاطلاع</button>') + '<button type="button" class="rq-btn red" data-del="' + r.id + '">حذف</button></div>';
     }
     function load() {
-      return Auth.request('/api/contact/admin/all').then(function (d) { all = d || []; render(); })
-        .catch(function () { empty.textContent = 'ما قدرنا نجيب الطلبات الحين.'; empty.style.display = ''; });
+      return Auth.request('/api/contact/admin/all').then(function (d) { all = d || []; loaded = true; render(); })
+        .catch(function () { loaded = true; all = []; render(); list.innerHTML = '<div class="rq-empty">ما قدرنا نجيب الطلبات الحين.</div>'; });
     }
-    load();
+    function markRead(id) {
+      var r = find(id); if (!r || r.is_read) return;
+      r.is_read = true; render();
+      Auth.request('/api/contact/' + id + '/read', { method: 'PATCH' }).catch(function () {});
+    }
+    render(); load();
     q.addEventListener('input', render);
     filters.addEventListener('click', function (e) { var b = e.target.closest('button[data-f]'); if (b) { filter = b.dataset.f; render(); } });
-    list.addEventListener('click', function (e) {
+    list.addEventListener('click', function (e) { var b = e.target.closest('.rq-row'); if (b) { sel = Number(b.dataset.id); markRead(sel); render(); if (window.innerWidth <= 860) detail.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+    detail.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
-      if (t.dataset.more) { open[t.dataset.more] = 1; render(); }
-      else if (t.dataset.copy) { (navigator.clipboard ? navigator.clipboard.writeText(t.dataset.copy) : Promise.reject()).then(function () { t.textContent = 'تم النسخ ✓'; }).catch(function () {}); }
-      else if (t.dataset.read) Auth.request('/api/contact/' + t.dataset.read + '/read', { method: 'PATCH' }).then(load);
+      if (t.dataset.copy) { (navigator.clipboard ? navigator.clipboard.writeText(t.dataset.copy) : Promise.reject()).then(function () { t.textContent = 'تم النسخ ✓'; }).catch(function () {}); }
+      else if (t.dataset.read) markRead(Number(t.dataset.read));
       else if (t.dataset.del) { if (confirm('تحذف هذا الطلب نهائيًا؟')) Auth.request('/api/contact/' + t.dataset.del, { method: 'DELETE' }).then(load); }
     });
   });
