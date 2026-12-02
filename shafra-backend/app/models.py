@@ -51,6 +51,8 @@ class Task(Base):
     priority: Mapped[str] = mapped_column(String(20), default="متوسطة")  # عالية | متوسطة | منخفضة
     due: Mapped[date | None] = mapped_column(Date, nullable=True)
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    # المسؤول الثاني (اختياري) — بدون علاقة ORM عشان ما تتعارض مع assignee
+    assignee2_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     completed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

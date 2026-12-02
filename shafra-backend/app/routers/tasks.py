@@ -28,12 +28,12 @@ def _check_assignee(assignee_id: int | None, db: Session) -> None:
 
 def _can_work(task: Task, user: User) -> None:
     # المسؤول عن المهمة أو الـ Owner
-    if not (task.assignee_id == user.id or can("assignTask", user)):
+    if not (user.id in (task.assignee_id, task.assignee2_id) or can("assignTask", user)):
         raise HTTPException(status_code=403, detail="هذي المهمة مو لك.")
 
 
 def _visible(task: Task, user: User) -> bool:
-    return can("viewAllTasks", user) or task.assignee_id is None or task.assignee_id == user.id
+    return can("viewAllTasks", user) or task.assignee_id is None or user.id in (task.assignee_id, task.assignee2_id)
 
 
 @router.get("", response_model=list[TaskOut])
@@ -41,19 +41,23 @@ def list_tasks(user: User = Depends(require_staff), db: Session = Depends(get_db
     """owner/admin/moderator: الكل — الموظف: مهامه + المفتوحة"""
     stmt = select(Task).options(selectinload(Task.items)).order_by(Task.created_at.desc(), Task.id.desc())
     if not can("viewAllTasks", user):
-        stmt = stmt.where(or_(Task.assignee_id.is_(None), Task.assignee_id == user.id))
+        stmt = stmt.where(or_(Task.assignee_id.is_(None), Task.assignee_id == user.id, Task.assignee2_id == user.id))
     return [task_out(t) for t in db.scalars(stmt).all()]
 
 
 @router.post("", response_model=TaskOut, status_code=201)
 def create_task(data: TaskCreate, _: User = Depends(require("createTask")), db: Session = Depends(get_db)):
     _check_assignee(data.assignee, db)
+    _check_assignee(data.assignee2, db)
+    if data.assignee2 is not None and data.assignee2 == data.assignee:
+        raise HTTPException(status_code=400, detail="المسؤول الثاني لازم يكون غير الأول.")
     task = Task(
         title=data.title.strip(),
         project=(data.project or "").strip() or "عام",
         due=data.due,
         priority=data.priority,
         assignee_id=data.assignee,
+        assignee2_id=data.assignee2 if data.assignee is not None else None,
     )
     for it in data.items:
         text = (it if isinstance(it, str) else it.text).strip()
@@ -72,6 +76,13 @@ def patch_task(task_id: int, data: TaskPatch, _: User = Depends(require("assignT
     if "assignee" in values:
         _check_assignee(values["assignee"], db)
         task.assignee_id = values.pop("assignee")
+    if "assignee2" in values:
+        _check_assignee(values["assignee2"], db)
+        task.assignee2_id = values.pop("assignee2")
+    if task.assignee_id is None:
+        task.assignee2_id = None
+    elif task.assignee2_id == task.assignee_id:
+        raise HTTPException(status_code=400, detail="المسؤول الثاني لازم يكون غير الأول.")
     for field, value in values.items():
         if value is not None:
             setattr(task, field, value)
@@ -83,16 +94,6 @@ def patch_task(task_id: int, data: TaskPatch, _: User = Depends(require("assignT
 def delete_task(task_id: int, _: User = Depends(require("deleteTask")), db: Session = Depends(get_db)):
     db.delete(_load(task_id, db))
     db.commit()
-
-
-@router.post("/{task_id}/claim", response_model=TaskOut)
-def claim(task_id: int, user: User = Depends(require("claimTask")), db: Session = Depends(get_db)):
-    task = _load(task_id, db)
-    if task.assignee_id is not None:
-        raise HTTPException(status_code=400, detail="المهمة مأخوذة من قبل.")
-    task.assignee_id = user.id
-    db.commit()
-    return task_out(_load(task_id, db))
 
 
 @router.post("/{task_id}/complete", response_model=TaskOut)

@@ -159,8 +159,11 @@
       <input id="nt-project" type="text" placeholder="مثال: سفرة" style="min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px">
     </label>
     <div style="display: flex; flex-wrap: wrap; gap: 12px">
-      <label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">مين ياخذ المهمة؟
+      <label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">المسؤول عن المهمة
         <select id="nt-assignee" style="min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px"></select>
+      </label>
+      <label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">مسؤول ثاني (اختياري)
+        <select id="nt-assignee2" style="min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px"></select>
       </label>
       <label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">متى الموعد؟
         <input id="nt-due" type="text" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off" placeholder="2026-12-31" style="text-align: right; min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px; color-scheme: dark">
@@ -192,7 +195,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   if (!ME || !Auth.isStaff(ME)) { location.replace('account.html'); return; }
   const esc = D.esc;
   const isOwner = Auth.can('assignTask', ME);
-  function visibleTasks() { return Auth.can('viewAllTasks', ME) ? D.tasks : D.tasks.filter((t) => !t.assignee || t.assignee === ME.id); }
+  function visibleTasks() { return Auth.can('viewAllTasks', ME) ? D.tasks : D.tasks.filter((t) => !t.assignee || D.assigneesOf(t).includes(ME.id)); }
   const state = { status: 'all', assignee: null, open: {}, drafts: {} };
 
   const pillStyle = (on) => on
@@ -224,7 +227,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   }
 
   function scopedTasks() {
-    return visibleTasks().filter((t) => !state.assignee || t.assignee === state.assignee);
+    return visibleTasks().filter((t) => !state.assignee || D.assigneesOf(t).includes(state.assignee));
   }
 
   function renderClearAssignee() {
@@ -262,15 +265,13 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       const total = t.items.length;
       const pct = total ? Math.round((doneCount / total) * 100) : 0;
       const st = D.statusOf(t);
-      const owner = D.byId(t.assignee) || { name: 'مفتوحة للجميع', initial: '؟' };
-      const canEdit = isOwner || t.assignee === ME.id;
+      const assignees = D.assigneesOf(t).map((id) => D.byId(id)).filter(Boolean);
+      const owner = assignees.length ? { name: assignees.map((p) => p.name).join(' و '), initial: assignees[0].initial } : { name: 'مفتوحة للجميع', initial: '؟' };
+      const canEdit = isOwner || D.assigneesOf(t).includes(ME.id);
       let controlsHtml = '';
-      if (!t.assignee && Auth.can('claimTask', ME)) {
-        controlsHtml += '<div style="border-top:1px solid #22262D;padding:12px 22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:14px;color:#B4BAC4">المهمة مفتوحة، أي موظف يقدر ياخذها.</span><button type="button" data-claim="' + t.id + '" style="min-height:40px;padding:0 16px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer">خذ المهمة</button></div>';
-      }
       if (isOwner) {
-        const opts = '<option value=""' + (t.assignee ? '' : ' selected') + '>مفتوحة للجميع</option>' + D.people.map((p) => '<option value="' + p.id + '"' + (p.id === t.assignee ? ' selected' : '') + '>' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
-        controlsHtml += '<div style="border-top:1px solid #22262D;padding:12px 22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:10px;font-size:14px;color:#B4BAC4">المسؤول عن المهمة<select data-assign="' + t.id + '" style="min-height:40px;padding:0 10px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:14px">' + opts + '</select></label></div>';
+        const mk = (cur, slot) => '<select data-assign="' + t.id + '" data-slot="' + slot + '" style="min-height:40px;padding:0 10px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:14px"><option value=""' + (cur ? '' : ' selected') + '>' + (slot === 1 ? 'مفتوحة للجميع' : 'بدون مسؤول ثاني') + '</option>' + D.people.map((p) => '<option value="' + p.id + '"' + (p.id === cur ? ' selected' : '') + '>' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('') + '</select>';
+        controlsHtml += '<div style="border-top:1px solid #22262D;padding:12px 22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:14px;color:#B4BAC4">المسؤولين عن المهمة</span>' + mk(t.assignee, 1) + mk(t.assignee2, 2) + '</div>';
       }
       if (canEdit && st !== 'done') {
         controlsHtml += '<div style="border-top:1px solid #22262D;padding:10px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span style="font-size:14px;color:#B4BAC4">خلصت كل الأعمال؟</span><button type="button" data-complete-task="' + t.id + '" style="min-height:40px;padding:0 18px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer">✓ أنجزت المهمة</button></div>';
@@ -368,7 +369,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
 
   function renderPeople() {
     document.getElementById('people-grid').innerHTML = D.people.map(function (p, pi) {
-      const taskCount = D.tasks.filter((t) => t.assignee === p.id && D.statusOf(t) !== 'done').length;
+      const taskCount = D.tasks.filter((t) => D.assigneesOf(t).includes(p.id) && D.statusOf(t) !== 'done').length;
       const badgeStyle = 'font-size:12px;padding:3px 10px;border-radius:99px;' + (p.roleKey === 'owner' ? 'background:var(--accent);color:#0D0F12;font-weight:600' : 'border:1px solid #333943;color:#C9CED6');
       const chip = (x) => '<span class="mono" style="font-size:12px;padding:4px 9px;border-radius:7px;border:1px solid #333943;color:#C9CED6">' + esc(x) + '</span>';
       const domains = p.domains.length ? p.domains.map((x) => '<span style="font-size:12px;padding:4px 10px;border-radius:99px;background:#1E2228;color:#D7DBE1">' + esc(x) + '</span>').join('') : '<span style="font-size:13px;color:#6E7681">ما حدد مجاله للحين</span>';
@@ -507,10 +508,12 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     const t = D.tasks.find((x) => String(x.id) === b.getAttribute('data-edit-task'));
     if (!t) return;
     setDialogMode(t);
-    document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة (أي موظف ياخذها)</option>' + D.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
+    document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة للجميع (بدون مسؤول)</option>' + D.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
     document.getElementById('nt-title').value = t.title;
     document.getElementById('nt-project').value = t.project === 'عام' ? '' : t.project;
+    document.getElementById('nt-assignee2').innerHTML = '<option value="">بدون مسؤول ثاني</option>' + D.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
     document.getElementById('nt-assignee').value = t.assignee || '';
+    document.getElementById('nt-assignee2').value = t.assignee2 || '';
     document.getElementById('nt-due').value = /^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? t.due : '';
     document.getElementById('nt-prio').value = t.priority;
     document.getElementById('nt-err').style.display = 'none';
@@ -519,7 +522,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   newBtn.addEventListener('click', function () {
     if (!isOwner) return;
     setDialogMode(null);
-    document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة (أي موظف ياخذها)</option>' + D.people.map((p) => '<option value="' + p.id + '">' + p.name + ' (' + p.title + ')</option>').join('');
+    document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة للجميع (بدون مسؤول)</option>' + D.people.map((p) => '<option value="' + p.id + '">' + p.name + ' (' + p.title + ')</option>').join('');
+    document.getElementById('nt-assignee2').innerHTML = '<option value="">بدون مسؤول ثاني</option>' + D.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
     if (state.assignee) document.getElementById('nt-assignee').value = state.assignee;
     document.getElementById('nt-err').style.display = 'none';
     dlg.showModal();
@@ -538,7 +542,9 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return '';
       return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
     })(document.getElementById('nt-due').value);
-    if (!title || !due) { document.getElementById('nt-err').style.display = ''; return; }
+    const as1 = document.getElementById('nt-assignee').value, as2 = document.getElementById('nt-assignee2').value;
+    if (as1 && as1 === as2) { document.getElementById('nt-err').textContent = 'المسؤول الثاني لازم يكون غير الأول.'; document.getElementById('nt-err').style.display = ''; return; }
+    if (!title || !due) { document.getElementById('nt-err').textContent = 'اكتب اسم المهمة وحدد الموعد (مثال: 2026-12-31 أو 31/12/2026).'; document.getElementById('nt-err').style.display = ''; return; }
     const items = document.getElementById('nt-items').value.split('\n').map((x) => x.trim()).filter(Boolean).map((text) => ({ text, done: false }));
     if (!isOwner) return;
     const submitBtn = e.target.querySelector('button[type=submit]');
@@ -548,6 +554,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
         title, due,
         project: document.getElementById('nt-project').value.trim() || 'عام',
         assignee: document.getElementById('nt-assignee').value || null,
+        assignee2: document.getElementById('nt-assignee2').value || null,
         priority: document.getElementById('nt-prio').value
       }).then(function (task) {
         if (submitBtn) submitBtn.disabled = false;
@@ -560,7 +567,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     D.createTask({
       title,
       project: document.getElementById('nt-project').value.trim() || 'عام',
-      assignee: document.getElementById('nt-assignee').value || null, due,
+      assignee: document.getElementById('nt-assignee').value || null,
+      assignee2: document.getElementById('nt-assignee2').value || null, due,
       priority: document.getElementById('nt-prio').value, items
     }).then(function (task) {
       if (submitBtn) submitBtn.disabled = false;
@@ -573,22 +581,18 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     });
   });
 
-  // ---- ياخذ مهمة مفتوحة / الـ Owner يغيّر المسؤول ----
-  document.addEventListener('click', function (e) {
-    const claim = e.target.closest('[data-claim]');
-    if (!claim) return;
-    const t = D.tasks.find((x) => x.id === claim.getAttribute('data-claim'));
-    if (!t || t.assignee || !Auth.can('claimTask', ME)) return;
-    claim.disabled = true;
-    D.claim(t.id).then(function () { updateCounts(); renderAll(); renderPeople(); });
-  });
+  // ---- المشرف وأعلى يحددون المسؤولين (واحد أو اثنين) ----
   document.addEventListener('change', function (e) {
     const sel = e.target.closest('select[data-assign]');
     if (!sel || !isOwner) return;
     const t = D.tasks.find((x) => x.id === sel.getAttribute('data-assign'));
     if (!t) return;
-    sel.disabled = true;
-    D.setAssignee(t.id, sel.value || null).then(function () { updateCounts(); renderAll(); renderPeople(); });
+    const box = sel.parentElement;
+    const pick = (slot) => (box.querySelector('select[data-slot="' + slot + '"]') || {}).value || null;
+    const a1 = pick(1), a2 = pick(2);
+    if (a1 && a1 === a2) { D.notify('المسؤول الثاني لازم يكون غير الأول.'); renderAll(); return; }
+    box.querySelectorAll('select').forEach((x) => { x.disabled = true; });
+    D.setAssignee(t.id, a1, a2).then(function () { updateCounts(); renderAll(); renderPeople(); });
   });
 
   updateCounts();

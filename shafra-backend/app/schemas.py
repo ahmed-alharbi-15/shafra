@@ -142,6 +142,7 @@ class TaskCreate(BaseModel):
     due: date | None = None
     priority: Priority = "متوسطة"
     assignee: int | None = None
+    assignee2: int | None = None
     items: list[str | ItemOut] = []
 
 
@@ -151,6 +152,7 @@ class TaskPatch(BaseModel):
     due: date | None = None
     priority: Priority | None = None
     assignee: int | None = None
+    assignee2: int | None = None
 
 
 class ItemIn(BaseModel):
@@ -169,6 +171,7 @@ class TaskOut(BaseModel):
     due: date | None
     priority: str
     assignee: int | None
+    assignee2: int | None = None
     items: list[ItemOut]
     completed_at: date | None
     created_at: datetime

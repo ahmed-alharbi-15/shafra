@@ -55,6 +55,7 @@ const PortalData = {
     return {
       id: String(t.id), title: t.title, project: t.project, due: t.due || '', priority: t.priority,
       assignee: t.assignee == null ? null : String(t.assignee),
+      assignee2: t.assignee2 == null ? null : String(t.assignee2),
       items: (t.items || []).map((i) => ({ text: i.text, done: !!i.done }))
     };
   },
@@ -112,13 +113,15 @@ const PortalData = {
   createTask(data) {
     return this.run(async () => this._replaceTask(await Auth.request('/api/tasks', { method: 'POST', body: {
       title: data.title, project: data.project, due: data.due || null, priority: data.priority,
-      assignee: data.assignee ? Number(data.assignee) : null, items: data.items.map((i) => i.text)
+      assignee: data.assignee ? Number(data.assignee) : null,
+      assignee2: data.assignee && data.assignee2 ? Number(data.assignee2) : null, items: data.items.map((i) => i.text)
     } })));
   },
   updateTask(taskId, data) {
     return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId, { method: 'PATCH', body: {
       title: data.title, project: data.project, due: data.due, priority: data.priority,
-      assignee: data.assignee ? Number(data.assignee) : null
+      assignee: data.assignee ? Number(data.assignee) : null,
+      assignee2: data.assignee && data.assignee2 ? Number(data.assignee2) : null
     } })));
   },
   completeTask(taskId) {
@@ -131,12 +134,11 @@ const PortalData = {
       return true;
     });
   },
-  setAssignee(taskId, assignee) {
-    return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId, { method: 'PATCH', body: { assignee: assignee ? Number(assignee) : null } })));
+  setAssignee(taskId, assignee, assignee2) {
+    return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId, { method: 'PATCH', body: { assignee: assignee ? Number(assignee) : null, assignee2: assignee && assignee2 ? Number(assignee2) : null } })));
   },
-  claim(taskId) {
-    return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId + '/claim', { method: 'POST' })));
-  },
+  // المسؤولين عن المهمة (واحد أو اثنين)
+  assigneesOf(t) { return [t.assignee, t.assignee2].filter(Boolean); },
   addItem(taskId, text) {
     return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId + '/items', { method: 'POST', body: { text } })));
   },

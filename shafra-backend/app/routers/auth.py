@@ -90,5 +90,6 @@ def delete_me(data: DeleteMe, user: User = Depends(get_current_user), db: Sessio
         raise HTTPException(status_code=400, detail="كلمة المرور غلط.")
     # المهام اللي كانت عليه ترجع مفتوحة
     db.execute(update(Task).where(Task.assignee_id == user.id).values(assignee_id=None))
+    db.execute(update(Task).where(Task.assignee2_id == user.id).values(assignee2_id=None))
     db.delete(user)
     db.commit()

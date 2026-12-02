@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .models import Task, User
@@ -35,6 +35,7 @@ def task_out(task: Task) -> TaskOut:
         due=task.due,
         priority=task.priority,
         assignee=task.assignee_id,
+        assignee2=task.assignee2_id,
         items=[ItemOut.model_validate(i) for i in task.items],
         completed_at=task.completed_at,
         created_at=task.created_at,
@@ -62,7 +63,7 @@ def user_out(user: User, viewer: User | None = None) -> UserOut:
 def person_out(db: Session, user: User, viewer: User) -> PersonOut:
     done = db.scalars(
         select(Task)
-        .where(Task.assignee_id == user.id, Task.completed_at.is_not(None))
+        .where(or_(Task.assignee_id == user.id, Task.assignee2_id == user.id), Task.completed_at.is_not(None))
         .order_by(Task.completed_at.desc())
     ).all()
     history = [HistoryRow(title=t.title, project=t.project, due=t.due, done=t.completed_at) for t in done]
