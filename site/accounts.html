@@ -365,7 +365,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
 </script>
 <script>
 (function () {
-  var R = Auth.ready || Promise.resolve();
+  var R = typeof Auth.ready === 'function' ? Auth.ready() : Promise.resolve();
   R.then(function () {
     var me = Auth.current();
     var box = document.getElementById('works-admin');
@@ -420,7 +420,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
 </script>
 <script>
 (function () {
-  var R = Auth.ready || Promise.resolve();
+  var R = typeof Auth.ready === 'function' ? Auth.ready() : Promise.resolve();
   R.then(function () {
     var me = Auth.current();
     var box = document.getElementById('requests-admin');
