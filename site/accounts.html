@@ -380,7 +380,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
     var me = Auth.current();
     var box = document.getElementById('requests-admin');
     if (!me || !Auth.can('viewAccounts', me)) { if (box) box.remove(); return; }
-    var TYPE = { site: 'موقع', app: 'تطبيق', dash: 'داشبورد', student: 'مشروع طلاب', other: 'شي ثاني' };
+    var TYPE = { site: 'موقع', app: 'تطبيق', dash: 'داشبورد', student: 'مشروع طلاب', other: 'شي ثاني', support: 'خدمة عملاء' };
     var list = document.getElementById('req-list'), empty = document.getElementById('req-empty'), cnt = document.getElementById('req-count');
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     var btn = 'min-height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 12px; font-family: inherit; cursor: pointer';
