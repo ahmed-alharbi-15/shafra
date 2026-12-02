@@ -19,6 +19,26 @@
   if (!Auth.can('viewAccounts', me)) {
     document.querySelectorAll('a[href="accounts.html"]').forEach(function (a) { a.style.display = 'none'; });
   }
+  // طلبات العملاء (من صفحة تواصل): تظهر للـ Owner والأدمن فقط، مع عدد غير المقروء
+  if (Auth.can('viewAccounts', me)) {
+    const nav = document.querySelector('nav[aria-label="أقسام البوابة"]');
+    const tpl = nav && nav.querySelector('a.side-btn');
+    if (tpl) {
+      const a = tpl.cloneNode(true);
+      a.href = 'accounts.html#requests-admin';
+      const label = a.querySelector('span[style*="flex: 1"]');
+      if (label) label.textContent = 'طلبات العملاء';
+      const badge = a.querySelector('.mono');
+      if (badge) { badge.id = 'count-requests'; badge.textContent = ''; }
+      const svg = a.querySelector('svg');
+      if (svg) svg.innerHTML = '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>';
+      nav.appendChild(a);
+      Auth.request('/api/contact/admin/all').then(function (rows) {
+        const fresh = rows.filter(function (r) { return !r.is_read; }).length;
+        if (badge && fresh) { badge.textContent = String(fresh); badge.style.cssText += ';color:#0D0F12;background:var(--accent);padding:1px 7px;border-radius:99px;opacity:1;font-weight:600'; }
+      }).catch(function () {});
+    }
+  }
 
   const side = document.querySelector('[data-portal-sidebar]');
   if (side) {
