@@ -9,7 +9,7 @@
   const ICON_WA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"></path></svg>';
   const ICON_MAIL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path></svg>';
   const itemCss = 'display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-radius:10px;color:#D7DBE1;text-decoration:none;font-size:15px;white-space:nowrap';
-  document.querySelectorAll('header a[href$="contact.html"]').forEach(function (a) {
+  document.querySelectorAll('header a').forEach(function (a) {
     if (a.textContent.trim() !== 'تواصل') return;
     if (a.closest('.mnav-panel')) {
       const frag = document.createDocumentFragment();
@@ -73,7 +73,7 @@
 
     const panel = document.createElement('div');
     panel.id = 'nav-bell-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'الإشعارات');
-    panel.style.cssText = 'display:none;position:fixed;top:76px;inset-inline-end:max(16px,calc((100vw - 1200px) / 2 + 24px));z-index:80;width:min(92vw,380px);max-height:min(70vh,520px);overflow:auto;background:#15181D;border:1px solid #262A31;border-radius:16px;box-shadow:0 24px 48px -16px rgba(0,0,0,.85);flex-direction:column';
+    panel.style.cssText = 'display:none;position:fixed;top:76px;left:12px;z-index:80;width:min(92vw,380px);max-height:min(70vh,520px);overflow:auto;background:#15181D;border:1px solid #262A31;border-radius:16px;box-shadow:0 24px 48px -16px rgba(0,0,0,.85);flex-direction:column';
     document.body.appendChild(panel);
 
     const mob = document.querySelector('header .mnav-panel a[href$="team.html"]');
@@ -137,12 +137,25 @@
       full.hidden = open; msg.style.display = open ? '' : 'none';
       if (!open) { markRead(id); it.style.background = ''; const dot = it.querySelector('span'); if (dot) dot.style.background = 'transparent'; updateCount(); }
     });
+    // يوضع تحت الجرس مباشرة (وعلى الجوال، الجرس مخفي فيوضع بنص الشاشة تحت الهيدر)
+    function place() {
+      const r = bell.getBoundingClientRect();
+      const w = panel.offsetWidth || 380;
+      if (r.width > 0) {
+        panel.style.top = (r.bottom + 10) + 'px';
+        panel.style.left = Math.max(12, Math.min(r.left + r.width - w, window.innerWidth - w - 12)) + 'px';
+      } else {
+        panel.style.top = '70px';
+        panel.style.left = Math.max(12, (window.innerWidth - w) / 2) + 'px';
+      }
+    }
+    window.addEventListener('resize', function () { if (panel.style.display === 'flex') place(); });
     function toggle(e) {
       if (e) { e.preventDefault(); e.stopPropagation(); }
       const open = panel.style.display === 'flex';
       panel.style.display = open ? 'none' : 'flex';
       bell.setAttribute('aria-expanded', open ? 'false' : 'true');
-      if (!open) render();
+      if (!open) { render(); place(); }
     }
     bell.addEventListener('click', toggle);
     if (mobLink) mobLink.addEventListener('click', toggle);
