@@ -58,7 +58,6 @@
     });
     function close() { pop.style.display = 'none'; btn.setAttribute('aria-expanded', 'false'); }
     btn.addEventListener('click', function (e) {
-      e.stopPropagation();
       const open = pop.style.display === 'flex';
       if (open) close(); else { pop.style.display = 'flex'; btn.setAttribute('aria-expanded', 'true'); }
     });
@@ -118,7 +117,6 @@
       });
       function close() { pop.style.display = 'none'; btn.setAttribute('aria-expanded', 'false'); }
       btn.addEventListener('click', function (e) {
-        e.stopPropagation();
         if (pop.style.display === 'flex') close(); else { pop.style.display = 'flex'; btn.setAttribute('aria-expanded', 'true'); }
       });
       document.addEventListener('click', function (e) { if (!wrap.contains(e.target)) close(); });
@@ -221,7 +219,7 @@
     }
     window.addEventListener('resize', function () { if (panel.style.display === 'flex') place(); });
     function toggle(e) {
-      if (e) { e.preventDefault(); e.stopPropagation(); }
+      if (e) e.preventDefault();
       const open = panel.style.display === 'flex';
       panel.style.display = open ? 'none' : 'flex';
       bell.setAttribute('aria-expanded', open ? 'false' : 'true');
@@ -229,7 +227,7 @@
     }
     bell.addEventListener('click', toggle);
     if (mobLink) mobLink.addEventListener('click', toggle);
-    document.addEventListener('click', function (e) { if (!panel.contains(e.target) && !bell.contains(e.target)) { panel.style.display = 'none'; bell.setAttribute('aria-expanded', 'false'); } });
+    document.addEventListener('click', function (e) { if (!panel.contains(e.target) && !bell.contains(e.target) && !(mobLink && mobLink.contains(e.target))) { panel.style.display = 'none'; bell.setAttribute('aria-expanded', 'false'); } });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { panel.style.display = 'none'; bell.setAttribute('aria-expanded', 'false'); } });
 
     Auth.request('/api/contact/admin/all').then(function (d) { rows = d; updateCount(); }).catch(function () {});

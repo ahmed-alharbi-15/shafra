@@ -281,7 +281,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     const hist = P.history.map(function (h) {
       const diff = Math.round((new Date(h.done) - new Date(h.due)) / DAY);
       const late = diff > 0;
-      const label = diff > 0 ? 'متأخر ' + D.daysLabel(diff) : (diff < 0 ? 'قبل الموعد ب' + D.daysLabel(-diff) : 'في الموعد');
+      const label = diff > 0 ? 'متأخر ' + D.daysLabel(diff) : (diff < 0 ? 'قبل الموعد بـ' + D.daysLabel(-diff) : 'في الموعد');
       return { title: h.title, project: h.project, due: D.formatArabicDate(h.due), done: D.formatArabicDate(h.done), label, late, diff };
     });
     const onTime = hist.filter((h) => h.diff <= 0).length;
