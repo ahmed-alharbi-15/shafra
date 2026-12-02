@@ -117,7 +117,7 @@
             </select>
           </label>
           <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">المبلغ (ريال)
-            <input id="f-amount" type="number" min="0" inputmode="decimal" placeholder="0" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px">
+            <input id="f-amount" type="text" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="0" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px">
           </label>
           <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">الشهر
             <select id="f-month" style="min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit"></select>
@@ -300,7 +300,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
     e.preventDefault();
     const name = document.getElementById('f-name').value.trim();
     const cat = document.getElementById('f-cat').value;
-    const amount = parseFloat(document.getElementById('f-amount').value);
+    const amount = parseFloat(document.getElementById('f-amount').value.replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 1776).replace(/[٫]/g, '.').replace(/[,،\s]/g, ''));
     const month = monthSelect.value;
     const err = document.getElementById('f-err');
     if (!name || !(amount > 0)) { err.style.display = ''; return; }

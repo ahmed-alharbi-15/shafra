@@ -163,7 +163,7 @@
         <select id="nt-assignee" style="min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px"></select>
       </label>
       <label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">متى الموعد؟
-        <input id="nt-due" type="date" style="min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px; color-scheme: dark">
+        <input id="nt-due" type="text" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off" placeholder="2026-12-31" style="text-align: right; min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px; color-scheme: dark">
       </label>
     </div>
     <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">الأولوية
@@ -174,7 +174,7 @@
     <label id="nt-items-wrap" style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">الأعمال تحت المهمة <span style="color: #6E7681">(اختياري، كل عمل في سطر)</span>
       <textarea id="nt-items" rows="4" placeholder="تصميم الواجهة&#10;برمجة الصفحة&#10;مراجعة الجوال" style="padding: 12px 14px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px; resize: vertical"></textarea>
     </label>
-    <p id="nt-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px">اكتب اسم المهمة وحدد الموعد.</p>
+    <p id="nt-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px">اكتب اسم المهمة وحدد الموعد (مثال: 2026-12-31 أو 31/12/2026).</p>
     <div style="display: flex; gap: 10px; justify-content: flex-start">
       <button type="submit" id="nt-submit" style="min-height: 46px; padding: 0 22px; border-radius: 10px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 15px; font-family: inherit; cursor: pointer">إضافة المهمة</button>
       <button type="button" id="nt-cancel" class="ghost" style="min-height: 46px; padding: 0 18px; border-radius: 10px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 15px; font-family: inherit; cursor: pointer">إلغاء</button>
@@ -522,14 +522,22 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة (أي موظف ياخذها)</option>' + D.people.map((p) => '<option value="' + p.id + '">' + p.name + ' (' + p.title + ')</option>').join('');
     if (state.assignee) document.getElementById('nt-assignee').value = state.assignee;
     document.getElementById('nt-err').style.display = 'none';
-    document.getElementById('nt-due').min = new Date().toISOString().slice(0, 10);
     dlg.showModal();
   });
   document.getElementById('nt-cancel').addEventListener('click', function () { dlg.close(); });
   document.getElementById('task-form').addEventListener('submit', function (e) {
     e.preventDefault();
     const title = document.getElementById('nt-title').value.trim();
-    const due = document.getElementById('nt-due').value;
+    const due = (function (raw) {
+      const t = String(raw || '').trim().replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 1776).replace(/[\/.\s]+/g, '-');
+      let y, m, d, k;
+      if ((k = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { y = +k[1]; m = +k[2]; d = +k[3]; }
+      else if ((k = t.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/))) { d = +k[1]; m = +k[2]; y = +k[3]; }
+      else return '';
+      const dt = new Date(y, m - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return '';
+      return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    })(document.getElementById('nt-due').value);
     if (!title || !due) { document.getElementById('nt-err').style.display = ''; return; }
     const items = document.getElementById('nt-items').value.split('\n').map((x) => x.trim()).filter(Boolean).map((text) => ({ text, done: false }));
     if (!isOwner) return;
