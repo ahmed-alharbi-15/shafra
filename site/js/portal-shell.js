@@ -32,7 +32,20 @@
       if (badge) { badge.id = 'count-requests'; badge.textContent = ''; }
       const svg = a.querySelector('svg');
       if (svg) svg.innerHTML = '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>';
+      a.removeAttribute('aria-current');
+      a.addEventListener('click', function (e) {
+        const box = document.getElementById('requests-admin');
+        if (!box) return;
+        e.preventDefault();
+        e.stopPropagation();
+        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        try { history.replaceState(null, '', '#requests-admin'); } catch (x) {}
+      }, true);
       nav.appendChild(a);
+      if (location.hash === '#requests-admin') setTimeout(function () {
+        const box = document.getElementById('requests-admin');
+        if (box) box.scrollIntoView({ block: 'start' });
+      }, 400);
       Auth.request('/api/contact/admin/all').then(function (rows) {
         const fresh = rows.filter(function (r) { return !r.is_read; }).length;
         if (badge && fresh) { badge.textContent = String(fresh); badge.style.cssText += ';color:#0D0F12;background:var(--accent);padding:1px 7px;border-radius:99px;opacity:1;font-weight:600'; }

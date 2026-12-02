@@ -51,4 +51,20 @@
     requestAnimationFrame(function () { bar.style.transform = 'scaleX(.85)'; });
     setTimeout(function () { location.href = url.href; }, 320);
   });
+
+  // ظهور العناصر عند التمرير: المتصفحات اللي ما تدعم animation-timeline تاخذ بديل IntersectionObserver
+  (function () {
+    var nodes = document.querySelectorAll('.reveal, .reveal2');
+    if (!nodes.length || reduce) return;
+    var native = false;
+    try { native = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: view()')); } catch (e) {}
+    if (native) return;
+    if (!('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    nodes.forEach(function (n) { n.classList.add('reveal-fb'); io.observe(n); });
+  })();
 })();

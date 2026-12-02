@@ -25,7 +25,12 @@
   .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
 }
 
+/* بديل للمتصفحات اللي ما تدعم animation-timeline (يضيف الكلاس js/transition.js) */
+.reveal-fb { opacity: 0; transform: translateY(26px); transition: opacity .6s cubic-bezier(.2,.7,.2,1), transform .6s cubic-bezier(.2,.7,.2,1); }
+.reveal-fb.in { opacity: 1; transform: none; }
+
 @media (prefers-reduced-motion: reduce) {
+  .reveal-fb { opacity: 1 !important; transform: none !important; transition: none !important; }
   .rise, .pop, .ln, .reveal { opacity: 1 !important; animation: none !important; transform: none !important; }
   .caret, .floaty, .glow, .ticker-track { animation: none !important; }
 }
