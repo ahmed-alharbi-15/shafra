@@ -9,7 +9,7 @@ from sqlalchemy import inspect, select, text
 from .config import get_settings
 from .database import Base, SessionLocal, engine
 from .models import SCHEMA_VERSION, AppMeta, User
-from .routers import auth, income, people, tasks, works
+from .routers import auth, contact, income, people, tasks, works
 from .security import hash_password
 
 settings = get_settings()
@@ -106,6 +106,7 @@ app.include_router(people.router)
 app.include_router(tasks.router)
 app.include_router(income.router)
 app.include_router(works.router)
+app.include_router(contact.router)
 
 
 @app.get("/", tags=["Health"])
