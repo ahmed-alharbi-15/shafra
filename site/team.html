@@ -155,9 +155,15 @@
     <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">وش المهمة؟
       <input id="nt-title" type="text" placeholder="مثال: بناء صفحة الأسعار" style="min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px">
     </label>
-    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">المشروع
-      <input id="nt-project" type="text" placeholder="مثال: سفرة" style="min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px">
-    </label>
+    <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #C9CED6">المشروع
+      <div role="group" aria-label="نوع المشروع" style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button type="button" id="nt-pm-existing" data-pm="existing" aria-pressed="true" style="min-height: 38px; padding: 0 16px; border-radius: 99px; border: 1px solid #333943; background: transparent; color: #C9CED6; font-family: inherit; font-size: 14px; cursor: pointer">مشروع موجود</button>
+        <button type="button" id="nt-pm-idea" data-pm="idea" aria-pressed="false" style="min-height: 38px; padding: 0 16px; border-radius: 99px; border: 1px solid #333943; background: transparent; color: #C9CED6; font-family: inherit; font-size: 14px; cursor: pointer">فكرة مشروع جديد</button>
+      </div>
+      <select id="nt-project-sel" style="min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px"></select>
+      <input id="nt-project" type="text" maxlength="120" placeholder="مثال: تطبيق حجز مواعيد" style="display: none; min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px">
+      <p id="nt-pm-hint" style="margin: 0; font-size: 12.5px; color: #9AA1AC">اختر المشروع اللي تشتغل عليه (موقع أو تطبيق موجود).</p>
+    </div>
     <div style="display: flex; flex-wrap: wrap; gap: 12px">
       <label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">المسؤول عن المهمة
         <select id="nt-assignee" style="min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px"></select>
@@ -295,7 +301,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="' + (open ? 'transform:rotate(180deg)' : '') + '"><path d="M6 9l6 6 6-6"></path></svg></button>' +
         '<div style="flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:6px">' +
         '<div class="tags" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
-        '<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:#1E2228;color:#C9CED6">' + esc(t.project) + '</span>' +
+        (t.project.indexOf(IDEA) === 0 ? '<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:#3A2E14;color:#FFB547">فكرة · ' + esc(t.project.slice(IDEA.length)) + '</span>' : '<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:#1E2228;color:#C9CED6">' + esc(t.project) + '</span>') +
         '<span style="font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid ' + D.statusColor[st] + ';color:' + D.statusColor[st] + '">' + D.statusLabel[st] + '</span>' +
         '<span style="font-size:12px;color:' + D.prioColor[t.priority] + '">أولوية ' + t.priority + '</span></div>' +
         '<h2 style="margin:0;font-size:19px;font-weight:600">' + esc(t.title) + '</h2></div>' +
@@ -495,6 +501,54 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   const dlg = document.getElementById('task-dialog');
   const newBtn = document.getElementById('new-task-btn');
   newBtn.style.display = isOwner ? 'inline-flex' : 'none';
+  // ---- المشروع: موجود أو فكرة مشروع جديد ----
+  const IDEA = 'فكرة: ';
+  const pmState = { mode: 'existing' };
+  function projectOptions(extra) {
+    const names = ['سفرة', 'شفرة'];
+    D.tasks.forEach((t) => { if (t.project && t.project !== 'عام' && t.project.indexOf(IDEA) !== 0 && names.indexOf(t.project) === -1) names.push(t.project); });
+    if (extra && names.indexOf(extra) === -1) names.push(extra);
+    return '<option value="">عام (بدون مشروع)</option>' + names.map((n) => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('');
+  }
+  function setProjectMode(mode) {
+    pmState.mode = mode;
+    const idea = mode === 'idea';
+    document.getElementById('nt-project-sel').style.display = idea ? 'none' : '';
+    document.getElementById('nt-project').style.display = idea ? '' : 'none';
+    document.getElementById('nt-pm-hint').textContent = idea ? 'اكتب اسم الفكرة، والمهام تكون خطوات تنفيذها (ما له موقع أو تطبيق للحين).' : 'اختر المشروع اللي تشتغل عليه (موقع أو تطبيق موجود).';
+    [['existing', 'nt-pm-existing'], ['idea', 'nt-pm-idea']].forEach(function (x) {
+      const b = document.getElementById(x[1]), on = x[0] === mode;
+      b.setAttribute('aria-pressed', String(on));
+      b.style.background = on ? 'var(--accent)' : 'transparent';
+      b.style.color = on ? '#0D0F12' : '#C9CED6';
+      b.style.borderColor = on ? 'var(--accent)' : '#333943';
+      b.style.fontWeight = on ? '700' : '400';
+    });
+  }
+  function fillProject(project) {
+    const p = project && project !== 'عام' ? project : '';
+    if (p.indexOf(IDEA) === 0) {
+      document.getElementById('nt-project-sel').innerHTML = projectOptions();
+      document.getElementById('nt-project').value = p.slice(IDEA.length);
+      setProjectMode('idea');
+    } else {
+      document.getElementById('nt-project-sel').innerHTML = projectOptions(p);
+      document.getElementById('nt-project-sel').value = p;
+      document.getElementById('nt-project').value = '';
+      setProjectMode('existing');
+    }
+  }
+  function readProject() {
+    if (pmState.mode === 'idea') {
+      const n = document.getElementById('nt-project').value.trim();
+      return n ? IDEA + n : 'عام';
+    }
+    return document.getElementById('nt-project-sel').value || 'عام';
+  }
+  document.addEventListener('click', function (e) {
+    const b = e.target.closest('[data-pm]');
+    if (b) setProjectMode(b.getAttribute('data-pm'));
+  });
   function setDialogMode(editTask) {
     state.editId = editTask ? editTask.id : null;
     document.getElementById('nt-heading').textContent = editTask ? 'تعديل المهمة' : 'مهمة جديدة';
@@ -510,7 +564,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     setDialogMode(t);
     document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة للجميع (بدون مسؤول)</option>' + D.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
     document.getElementById('nt-title').value = t.title;
-    document.getElementById('nt-project').value = t.project === 'عام' ? '' : t.project;
+    fillProject(t.project);
     document.getElementById('nt-assignee2').innerHTML = '<option value="">بدون مسؤول ثاني</option>' + D.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
     document.getElementById('nt-assignee').value = t.assignee || '';
     document.getElementById('nt-assignee2').value = t.assignee2 || '';
@@ -524,6 +578,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     setDialogMode(null);
     document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة للجميع (بدون مسؤول)</option>' + D.people.map((p) => '<option value="' + p.id + '">' + p.name + ' (' + p.title + ')</option>').join('');
     document.getElementById('nt-assignee2').innerHTML = '<option value="">بدون مسؤول ثاني</option>' + D.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
+    fillProject('');
     if (state.assignee) document.getElementById('nt-assignee').value = state.assignee;
     document.getElementById('nt-err').style.display = 'none';
     dlg.showModal();
@@ -552,7 +607,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if (state.editId) {
       D.updateTask(state.editId, {
         title, due,
-        project: document.getElementById('nt-project').value.trim() || 'عام',
+        project: readProject(),
         assignee: document.getElementById('nt-assignee').value || null,
         assignee2: document.getElementById('nt-assignee2').value || null,
         priority: document.getElementById('nt-prio').value
@@ -566,7 +621,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     }
     D.createTask({
       title,
-      project: document.getElementById('nt-project').value.trim() || 'عام',
+      project: readProject(),
       assignee: document.getElementById('nt-assignee').value || null,
       assignee2: document.getElementById('nt-assignee2').value || null, due,
       priority: document.getElementById('nt-prio').value, items
@@ -575,6 +630,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       if (!task) return;
       state.open[task.id] = items.length > 0;
       ['nt-title', 'nt-project', 'nt-due', 'nt-items'].forEach((id) => { document.getElementById(id).value = ''; });
+      fillProject('');
       dlg.close();
       state.status = 'all';
       updateCounts(); renderAll(); renderPeople();
