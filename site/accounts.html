@@ -177,7 +177,7 @@
           <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: #D7DBE1; cursor: pointer; margin-inline-start: auto"><input id="w-pub" type="checkbox" checked style="width: 15px; height: 15px; margin: 0">انشره الحين</label>
         </fieldset>
         <p id="w-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px"></p>
-        <div><button type="submit" style="min-height: 38px; padding: 0 18px; border-radius: 9px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 13.5px; font-family: inherit; cursor: pointer">أضف العمل</button></div>
+        <div><button type="submit" style="min-height: 38px; padding: 0 18px; border-radius: 9px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 13.5px; font-family: inherit; cursor: pointer">أضف العمل</button> <button type="button" id="w-cancel" style="display: none; min-height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 13.5px; font-family: inherit; cursor: pointer; margin-inline-start: 8px">إلغاء التعديل</button></div>
       </form>
       <div id="work-list" style="display: flex; flex-direction: column; gap: 6px"></div>
       <p id="work-empty" style="display: none; margin: 0; padding: 20px; text-align: center; color: #9AA1AC; background: #15181D; border: 1px solid #262A31; border-radius: 14px">ما أضفت أي عمل للحين. أول عمل تضيفه يطلع في صفحة الأعمال.</p>
@@ -375,7 +375,9 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function showErr(m) { err.textContent = m || ''; err.style.display = m ? '' : 'none'; }
     var btn = 'min-height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 12px; font-family: inherit; cursor: pointer';
+    var cache = [], editId = null;
     function render(items) {
+      cache = items;
       empty.style.display = items.length ? 'none' : '';
       list.innerHTML = items.map(function (w) {
         return '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 9px 14px; background: #15181D; border: 1px solid #262A31; border-radius: 10px">' +
@@ -383,14 +385,36 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
           '<span style="font-size: 12px; color: #9AA1AC">' + (w.cats || []).map(function (c) { return esc(CAT[c] || c); }).join(' · ') + '</span></div>' +
           '<span style="font-size: 11.5px; padding: 3px 9px; border-radius: 99px; ' + (w.is_published ? 'background: rgba(184,243,74,.14); color: var(--accent)' : 'background: #1E2228; color: #9AA1AC') + '">' + (w.is_published ? 'منشور' : 'مخفي') + '</span>' +
           '<button type="button" data-toggle="' + w.id + '" data-pub="' + (w.is_published ? '1' : '0') + '" style="' + btn + '">' + (w.is_published ? 'إخفاء' : 'نشر') + '</button>' +
+          '<button type="button" data-edit="' + w.id + '" style="' + btn + '">تعديل</button>' +
           '<button type="button" data-del="' + w.id + '" style="' + btn + '; color: #FF8A8A; border-color: #4A2A2A">حذف</button></div>';
       }).join('');
     }
+    var form = document.getElementById('work-form'), cancelBtn = document.getElementById('w-cancel'), submitBtn = form.querySelector('button[type="submit"]'), addLabel = submitBtn.textContent;
+    function resetForm() {
+      editId = null; form.reset();
+      document.querySelector('input[name="w-cat"][value="site"]').checked = true; document.getElementById('w-pub').checked = true;
+      submitBtn.textContent = addLabel; cancelBtn.style.display = 'none';
+    }
+    function startEdit(w) {
+      editId = w.id;
+      document.getElementById('w-title').value = w.title || '';
+      document.getElementById('w-url').value = w.live_url || '';
+      document.getElementById('w-img').value = w.image_url || '';
+      document.getElementById('w-stack').value = w.stack || '';
+      document.getElementById('w-desc').value = w.desc || '';
+      document.querySelectorAll('input[name="w-cat"]').forEach(function (c) { c.checked = (w.cats || []).indexOf(c.value) !== -1; });
+      document.getElementById('w-pub').checked = !!w.is_published;
+      submitBtn.textContent = 'حفظ التعديل'; cancelBtn.style.display = '';
+      showErr(''); form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    cancelBtn.addEventListener('click', function () { resetForm(); showErr(''); });
     function load() { return Auth.request('/api/works/admin/all').then(render).catch(function (e) { showErr(e.message); }); }
     load();
     list.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
-      if (t.dataset.toggle) {
+      if (t.dataset.edit) {
+        var w = cache.filter(function (x) { return String(x.id) === t.dataset.edit; })[0]; if (w) startEdit(w);
+      } else if (t.dataset.toggle) {
         Auth.request('/api/works/' + t.dataset.toggle, { method: 'PATCH', body: { is_published: t.dataset.pub !== '1' } }).then(load).catch(function (x) { showErr(x.message); });
       } else if (t.dataset.del) {
         if (!confirm('تحذف هذا العمل نهائيًا؟ ما تقدر ترجعه.')) return;
@@ -406,13 +430,14 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
       var url = document.getElementById('w-url').value.trim(), img = document.getElementById('w-img').value.trim();
       if ((url && !/^https?:\/\//i.test(url)) || (img && !/^https?:\/\//i.test(img))) { showErr('الروابط لازم تبدأ بـ https://'); return; }
       var body = {
-        slug: 'w-' + Date.now().toString(36), title: title, desc: document.getElementById('w-desc').value.trim(), cats: cats,
+        title: title, desc: document.getElementById('w-desc').value.trim(), cats: cats,
         stack: document.getElementById('w-stack').value.trim(), live_url: url || null, image_url: img || null,
         is_published: document.getElementById('w-pub').checked
       };
       var b = e.target.querySelector('button[type="submit"]'); b.disabled = true;
-      Auth.request('/api/works', { method: 'POST', body: body }).then(function () {
-        e.target.reset(); document.querySelector('input[name="w-cat"][value="site"]').checked = true; document.getElementById('w-pub').checked = true; return load();
+      if (!editId) body.slug = 'w-' + Date.now().toString(36);
+      (editId ? Auth.request('/api/works/' + editId, { method: 'PATCH', body: body }) : Auth.request('/api/works', { method: 'POST', body: body })).then(function () {
+        resetForm(); return load();
       }).catch(function (x) { showErr(x.message); }).then(function () { b.disabled = false; });
     });
   });
