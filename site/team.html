@@ -66,23 +66,7 @@
       <span style="font-size: 13px; color: #9AA1AC; padding: 4px 10px; border-radius: 99px; border: 1px solid #333943">بوابة الفريق</span>
     </a>
 
-    <nav aria-label="أقسام البوابة" style="display: flex; flex-direction: column; gap: 4px">
-      <button type="button" id="tab-tasks" class="side-btn" data-tab="tasks" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; border: 0; font-size: 15px; background: #1E2228; color: #F2F3F5; font-weight: 600">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"></path></svg>
-        <span style="flex: 1; text-align: right">المهام</span>
-        <span class="mono" id="tab-tasks-count" style="font-size: 12px; opacity: .8"></span>
-      </button>
-      <button type="button" id="tab-people" class="side-btn" data-tab="people" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; border: 0; font-size: 15px; background: transparent; color: #B4BAC4; font-weight: 500">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M17 14.5c2.3.2 4 1.8 4.5 4.5"></path></svg>
-        <span style="flex: 1; text-align: right">الموظفين</span>
-        <span class="mono" id="tab-people-count" style="font-size: 12px; opacity: .8"></span>
-      </button>
-      <a href="accounts.html" class="side-btn" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; font-size: 15px; background: transparent; color: #B4BAC4; font-weight: 500; text-decoration: none; box-sizing: border-box">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6 9.5v5M18 9.5v5"></path></svg>
-        <span style="flex: 1; text-align: right">الحسابات</span>
-        <span class="mono" id="tab-money-count" style="font-size: 12px; opacity: .8"></span>
-      </a>
-    </nav>
+    <nav aria-label="أقسام البوابة" style="display: flex; flex-direction: column; gap: 4px"></nav>
 
     <a href="profile.html?id=ahmed" aria-label="ملفي الشخصي" style="margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: #15181D; border: 1px solid #22262D; color: #F2F3F5; text-align: right; width: 100%; box-sizing: border-box; text-decoration: none">
       <span style="width: 36px; height: 36px; border-radius: 10px; background: #1E2228; display: inline-flex; align-items: center; justify-content: center; color: var(--accent); font-weight: 700">أ</span>
@@ -134,27 +118,59 @@
       </div>
       <div id="people-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px"></div>
     </div>
+
+    <!-- ===================== CHAT ===================== -->
+    <div id="view-chat" class="view-in" style="display: none; flex-direction: column; gap: 18px">
+      <style>
+        #chat-wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;height:calc(100vh - 230px);min-height:460px}
+        #chat-list{display:flex;flex-direction:column;gap:4px;overflow-y:auto;padding:10px;background:#15181D;border:1px solid #262A31;border-radius:16px}
+        .ch-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:#B4BAC4;font-family:inherit;font-size:14.5px;cursor:pointer;text-align:right}
+        .ch-btn:hover{background:#1A1E24;color:#F2F3F5}
+        .ch-btn[aria-current="true"]{background:#1E2228;color:#F2F3F5;font-weight:600}
+        .ch-btn .av{flex:none;width:30px;height:30px;border-radius:9px;background:#0F1215;border:1px solid #333943;display:inline-flex;align-items:center;justify-content:center;color:var(--accent);font-weight:700;font-size:13px}
+        .ch-btn .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .ch-dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+        .ch-grp{margin:10px 8px 2px;font-size:12px;color:#6E7681}
+        #chat-pane{display:flex;flex-direction:column;min-height:0;background:#15181D;border:1px solid #262A31;border-radius:16px;overflow:hidden}
+        #chat-msgs{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+        .cm-b{max-width:min(78%,560px);padding:9px 13px;border-radius:14px;background:#1E2228;display:flex;flex-direction:column;gap:3px;align-self:flex-start}
+        .cm-b.me{align-self:flex-end;background:#1F2A10;border:1px solid #3A4A1C}
+        .cm-b .who{font-size:12.5px;color:#9AA1AC;display:flex;gap:8px;align-items:center}
+        .cm-b .who b{color:var(--accent);font-weight:600}
+        .cm-b .tx{font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+        .cm-b .tm{font-size:11.5px;color:#6E7681;display:flex;gap:10px;align-items:center}
+        .cm-b .tm button{border:0;background:transparent;color:#6E7681;cursor:pointer;font-family:inherit;font-size:11.5px;min-height:24px;padding:0 4px}
+        .cm-day{align-self:center;font-size:12px;color:#6E7681;background:#0F1215;border:1px solid #22262D;border-radius:99px;padding:3px 12px;margin:6px 0}
+        #chat-form{display:flex;gap:10px;padding:12px;border-top:1px solid #22262D;align-items:flex-end}
+        #chat-input{flex:1;min-height:46px;max-height:140px;padding:11px 14px;border-radius:12px;border:1px solid #333943;background:#0F1215;color:#F2F3F5;font-family:inherit;font-size:15px;resize:none;line-height:1.6}
+        @media (max-width:760px){#chat-wrap{grid-template-columns:1fr;height:auto}#chat-list{flex-direction:row;overflow-x:auto;overflow-y:hidden}.ch-btn{width:auto;flex:none}.ch-grp{display:none}#chat-pane{height:62vh}.cm-b{max-width:88%}}
+      </style>
+      <div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> تواصل الفريق</p>
+          <h1 style="margin: 0; font-size: 32px; font-weight: 700">الشات</h1>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="button" id="chat-notify" style="display: none; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-family: inherit; font-size: 14px; cursor: pointer">فعّل تنبيهات الجهاز</button>
+          <button type="button" id="chat-announce" style="display: none; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 0; background: var(--accent); color: #0D0F12; font-family: inherit; font-weight: 600; font-size: 14px; cursor: pointer">تنبيه للجميع</button>
+        </div>
+      </div>
+      <div id="chat-wrap">
+        <div id="chat-list" role="tablist" aria-label="المحادثات"></div>
+        <section id="chat-pane" aria-label="المحادثة">
+          <div id="chat-head" style="padding: 12px 16px; border-bottom: 1px solid #22262D; font-weight: 600; font-size: 15px"></div>
+          <div id="chat-msgs" aria-live="polite"></div>
+          <form id="chat-form">
+            <textarea id="chat-input" rows="1" maxlength="1000" placeholder="اكتب رسالة… (Enter للإرسال، Shift+Enter سطر جديد)" aria-label="الرسالة"></textarea>
+            <button type="submit" style="flex: none; min-height: 46px; padding: 0 22px; border-radius: 12px; border: 0; background: var(--accent); color: #0D0F12; font-family: inherit; font-weight: 600; font-size: 15px; cursor: pointer">إرسال</button>
+          </form>
+        </section>
+      </div>
+    </div>
   </main>
 
   <!-- MOBILE BOTTOM NAV -->
-  <nav class="portal-bottomnav" aria-label="تنقل البوابة">
-    <button type="button" id="bn-tasks" data-tab="tasks" aria-current="page">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"></path></svg>
-      <span>المهام</span>
-    </button>
-    <button type="button" id="bn-people" data-tab="people" aria-current="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M17 14.5c2.3.2 4 1.8 4.5 4.5"></path></svg>
-      <span>الموظفين</span>
-    </button>
-    <a href="accounts.html" aria-current="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6 9.5v5M18 9.5v5"></path></svg>
-      <span>الحسابات</span>
-    </a>
-    <a href="profile.html?id=ahmed" aria-current="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c1.5-4.5 4.5-6.5 8-6.5s6.5 2 8 6.5"></path></svg>
-      <span>ملفي</span>
-    </a>
-  </nav>
+  <nav class="portal-bottomnav" aria-label="تنقل البوابة"></nav>
 </div>
 
 <dialog id="task-dialog" style="width: min(520px, calc(100vw - 32px)); padding: 0; border: 1px solid #333943; border-radius: 18px; background: #15181D; color: #F2F3F5; font-family: inherit">
@@ -217,9 +233,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     : 'display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 99px; font-size: 14px; font-weight: 500; border: 1px solid #333943; background: transparent; color: #D7DBE1; cursor: pointer';
 
   function updateCounts() {
-    document.getElementById('tab-tasks-count').textContent = String(visibleTasks().length);
-    document.getElementById('tab-people-count').textContent = String(D.people.length);
-    document.getElementById('tab-money-count').textContent = String(D.moneyEntries.length);
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+    set('count-tasks', visibleTasks().length); set('count-people', D.people.length); set('count-money', D.moneyEntries.length);
   }
 
   function renderStats() {
@@ -268,7 +283,10 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   }
 
   function renderTasks() {
-    const scoped = scopedTasks().filter((t) => state.status === 'all' || D.statusOf(t) === state.status);
+    const rank = (t) => (D.statusOf(t) === 'done' ? 2 : (D.isOverdue(t) ? 0 : 1));
+    const scoped = scopedTasks().filter((t) => state.status === 'all' || D.statusOf(t) === state.status).sort(function (x, y) {
+      return rank(x) - rank(y) || String(x.due || '9999').localeCompare(String(y.due || '9999'));
+    });
     const list = document.getElementById('task-list');
     if (scoped.length === 0) {
       list.innerHTML = '<p style="margin:24px 0;text-align:center;color:#9AA1AC">' + (visibleTasks().length === 0 ? (isOwner ? 'ما فيه مهام للحين. اضغط «مهمة جديدة» وأضف أول مهمة.' : 'ما فيه مهام لك للحين. لما يضيف المشرف أو المالك مهمة تطلع هنا.') : 'ما فيه مهام بهذي الحالة.') + '</p>';
@@ -282,21 +300,16 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       const assignees = D.assigneesOf(t).map((id) => D.byId(id)).filter(Boolean);
       const owner = assignees.length ? { name: assignees.map((p) => p.name).join(' و '), initial: assignees[0].initial } : { name: 'مفتوحة للجميع', initial: '؟' };
       const canEdit = isOwner || D.assigneesOf(t).includes(ME.id);
-      let controlsHtml = '';
-      if (isOwner) {
-        const mk = (cur, slot) => '<select data-assign="' + t.id + '" data-slot="' + slot + '" style="min-height:40px;padding:0 10px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:14px"><option value=""' + (cur ? '' : ' selected') + '>' + (slot === 1 ? 'مفتوحة للجميع' : 'بدون مسؤول ثاني') + '</option>' + D.people.filter((p) => p.isActive !== false).map((p) => '<option value="' + p.id + '"' + (p.id === cur ? ' selected' : '') + '>' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('') + '</select>';
-        controlsHtml += '<div style="border-top:1px solid #22262D;padding:12px 22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:14px;color:#B4BAC4">المسؤولين عن المهمة</span>' + mk(t.assignee, 1) + mk(t.assignee2, 2) + '</div>';
-      }
-      if (canEdit && st !== 'done') {
-        controlsHtml += '<div style="border-top:1px solid #22262D;padding:10px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span style="font-size:14px;color:#B4BAC4">خلصت كل الأعمال؟</span><button type="button" data-complete-task="' + t.id + '" style="min-height:40px;padding:0 18px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer">✓ أنجزت المهمة</button></div>';
-      }
-      if (Auth.can('assignTask', ME)) {
-        controlsHtml += '<div style="border-top:1px solid #22262D;padding:10px 22px;display:flex;justify-content:flex-end"><button type="button" data-edit-task="' + t.id + '" style="min-height:40px;padding:0 16px;border-radius:10px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-family:inherit;font-size:14px;cursor:pointer">تعديل المهمة</button></div>';
-      }
-      if (Auth.can('deleteTask', ME)) {
-        controlsHtml += '<div style="border-top:1px solid #22262D;padding:10px 22px;display:flex;justify-content:flex-end"><button type="button" data-delete-task="' + t.id + '" style="min-height:40px;padding:0 16px;border-radius:10px;border:1px solid #6B2D2D;background:transparent;color:#FFB4B4;font-family:inherit;font-size:14px;cursor:pointer">حذف المهمة</button></div>';
-      }
-      controlsHtml += '<div style="border-top:1px solid #22262D;padding:10px 22px;display:flex;flex-direction:column;gap:10px"><button type="button" data-comments="' + t.id + '" aria-expanded="' + (state.cm && state.cm[t.id] ? 'true' : 'false') + '" style="align-self:flex-start;min-height:38px;padding:0 14px;border-radius:10px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-family:inherit;font-size:14px;cursor:pointer">التعليقات</button><div id="cm-' + t.id + '" style="display:' + (state.cm && state.cm[t.id] ? 'flex' : 'none') + ';flex-direction:column;gap:8px"></div></div>';
+      const mk = (cur, slot) => '<select data-assign="' + t.id + '" data-slot="' + slot + '" style="min-height:40px;padding:0 10px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:14px"><option value=""' + (cur ? '' : ' selected') + '>' + (slot === 1 ? 'مفتوحة للجميع' : 'بدون مسؤول ثاني') + '</option>' + D.people.filter((p) => p.isActive !== false).map((p) => '<option value="' + p.id + '"' + (p.id === cur ? ' selected' : '') + '>' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('') + '</select>';
+      const bs = 'min-height:44px;padding:0 16px;border-radius:10px;font-family:inherit;font-size:14px;cursor:pointer;border:1px solid #333943;background:transparent;color:#D7DBE1';
+      let controlsHtml = '<div style="border-top:1px solid #22262D;padding:12px 22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">';
+      if (isOwner) controlsHtml += '<span style="font-size:13px;color:#9AA1AC">المسؤولين</span>' + mk(t.assignee, 1) + mk(t.assignee2, 2);
+      controlsHtml += '<span style="flex:1"></span>';
+      if (canEdit && st !== 'done') controlsHtml += '<button type="button" data-complete-task="' + t.id + '" style="min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer">خلصت المهمة</button>';
+      controlsHtml += '<button type="button" data-comments="' + t.id + '" aria-expanded="' + (state.cm && state.cm[t.id] ? 'true' : 'false') + '" style="' + bs + '">التعليقات</button>';
+      if (Auth.can('assignTask', ME)) controlsHtml += '<button type="button" data-edit-task="' + t.id + '" style="' + bs + '">تعديل</button>';
+      if (Auth.can('deleteTask', ME)) controlsHtml += '<button type="button" data-delete-task="' + t.id + '" style="' + bs + ';border-color:#6B2D2D;color:#FFB4B4">حذف</button>';
+      controlsHtml += '</div><div id="cm-' + t.id + '" style="display:' + (state.cm && state.cm[t.id] ? 'flex' : 'none') + ';flex-direction:column;gap:8px;padding:0 22px 14px"></div>';
       const open = !!state.open[t.id];
       const itemsHtml = t.items.map(function (it, idx) {
         const textStyle = it.done ? 'font-size:15px;color:#6E7681;text-decoration:line-through' : 'font-size:15px;color:#E4E7EB';
@@ -304,7 +317,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
           '<input type="checkbox" ' + (it.done ? 'checked' : '') + (canEdit ? '' : ' disabled') + ' data-task="' + t.id + '" data-item="' + idx + '" style="width:18px;height:18px;margin:0">' +
           '<span style="' + textStyle + '">' + esc(it.text) + '</span></label>';
       }).join('');
-      return '<article class="pop" style="animation-delay:' + (ti * 0.07).toFixed(2) + 's;background:#15181D;border:1px solid #262A31;border-radius:16px;overflow:hidden">' +
+      return '<article class="pop" style="animation-delay:' + Math.min(ti * 0.05, 0.4).toFixed(2) + 's;background:#15181D;border:1px solid #262A31;border-inline-start:4px solid ' + D.statusColor[st] + ';border-radius:16px;overflow:hidden">' +
         '<div style="padding:20px 22px;display:flex;flex-wrap:wrap;align-items:center;gap:16px">' +
         '<button type="button" data-toggle="' + t.id + '" aria-expanded="' + open + '" aria-label="إظهار أو إخفاء قائمة الأعمال" style="width:44px;height:44px;flex:none;border-radius:10px;border:1px solid #333943;background:transparent;color:#D7DBE1;display:inline-flex;align-items:center;justify-content:center">' +
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="' + (open ? 'transform:rotate(180deg)' : '') + '"><path d="M6 9l6 6 6-6"></path></svg></button>' +
@@ -618,28 +631,12 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
 
   // ---- tabs ----
   function showView(tab) {
-    const onTasks = tab === 'tasks';
-    document.getElementById('view-tasks').style.display = onTasks ? 'flex' : 'none';
-    document.getElementById('view-people').style.display = onTasks ? 'none' : 'flex';
-    const tasksBtn = document.getElementById('tab-tasks');
-    const peopleBtn = document.getElementById('tab-people');
-    tasksBtn.style.background = onTasks ? '#1E2228' : 'transparent';
-    tasksBtn.style.color = onTasks ? '#F2F3F5' : '#B4BAC4';
-    tasksBtn.style.fontWeight = onTasks ? '600' : '500';
-    tasksBtn.setAttribute('aria-current', onTasks ? 'page' : 'false');
-    peopleBtn.style.background = onTasks ? 'transparent' : '#1E2228';
-    peopleBtn.style.color = onTasks ? '#B4BAC4' : '#F2F3F5';
-    peopleBtn.style.fontWeight = onTasks ? '500' : '600';
-    peopleBtn.setAttribute('aria-current', onTasks ? 'false' : 'page');
-    document.getElementById('bn-tasks').setAttribute('aria-current', onTasks ? 'page' : 'false');
-    document.getElementById('bn-people').setAttribute('aria-current', onTasks ? 'false' : 'page');
-    if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
+    if (['tasks', 'people', 'chat'].indexOf(tab) < 0) tab = 'tasks';
+    ['tasks', 'people', 'chat'].forEach(function (v) { document.getElementById('view-' + v).style.display = v === tab ? 'flex' : 'none'; });
+    if (tab === 'chat' && window.ChatUI) window.ChatUI.open();
+    window.dispatchEvent(new Event('shafra-nav'));
   }
-
-  document.getElementById('tab-tasks').addEventListener('click', function () { showView('tasks'); });
-  document.getElementById('tab-people').addEventListener('click', function () { showView('people'); });
-  document.getElementById('bn-tasks').addEventListener('click', function () { showView('tasks'); });
-  document.getElementById('bn-people').addEventListener('click', function () { showView('people'); });
+  window.addEventListener('hashchange', function () { showView(location.hash.slice(1)); });
 
   const assigneeParam = new URLSearchParams(location.search).get('assignee');
   if (assigneeParam && D.byId(assigneeParam)) state.assignee = assigneeParam;
@@ -835,8 +832,127 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   updateCounts();
   renderAll();
   renderPeople();
-  showView(location.hash === '#people' ? 'people' : 'tasks');
+  showView(location.hash.slice(1));
 });
+</script>
+<script>
+/* شات الفريق: عام للموظفين، قناة للإدارة (Owner والأدمن)، ورسائل خاصة. الرسائل محفوظة في السيرفر (polling كل 3 ثواني وهو مفتوح) */
+(function () {
+  const startup = function () {
+    const D = PortalData, ME = Auth.current();
+    if (!ME || !Auth.isStaff(ME) || !window.PortalChat) return;
+    const mine = window.PortalChat.mine;
+    const esc = D.esc;
+    const canAdmin = Auth.can('viewAccounts', ME);
+    const st = { ch: 'general', last: 0, timer: null, msgs: [], day: '' };
+    const listEl = document.getElementById('chat-list'), msgsEl = document.getElementById('chat-msgs'), headEl = document.getElementById('chat-head');
+    const input = document.getElementById('chat-input');
+    const dmKey = (a, b) => 'dm:' + Math.min(a, b) + '-' + Math.max(a, b);
+    function channels() {
+      const out = [{ id: 'general', name: 'عام للفريق', av: '#' }];
+      if (canAdmin) out.push({ id: 'admins', name: 'الإدارة', av: '★' });
+      return out;
+    }
+    function renderList() {
+      const dm = D.people.filter((p) => Number(p.id) !== mine && p.isActive !== false);
+      const btn = (id, name, av) => '<button type="button" class="ch-btn" role="tab" data-ch="' + id + '" aria-current="' + (st.ch === id) + '"><span class="av">' + esc(av) + '</span><span class="nm">' + esc(name) + '</span>' + (st.ch !== id && window.PortalChat.unread(id) ? '<i class="ch-dot" aria-label="رسائل جديدة"></i>' : '') + '</button>';
+      listEl.innerHTML = '<p class="ch-grp">القنوات</p>' + channels().map((c) => btn(c.id, c.name, c.av)).join('') +
+        (dm.length ? '<p class="ch-grp">رسائل خاصة</p>' + dm.map((p) => btn(dmKey(mine, Number(p.id)), p.name, p.initial)).join('') : '');
+    }
+    function nameOf(ch) {
+      const c = channels().filter((x) => x.id === ch)[0]; if (c) return c.name;
+      const m = /^dm:(\d+)-(\d+)$/.exec(ch); if (!m) return ch;
+      const other = Number(m[1]) === mine ? m[2] : m[1]; const p = D.byId(other);
+      return 'رسائل خاصة مع ' + (p ? p.name : '');
+    }
+    const fmtT = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const fmtD = (iso) => { const d = new Date(iso), t = new Date(); return d.toDateString() === t.toDateString() ? 'اليوم' : d.toLocaleDateString('en-GB'); };
+    function bubble(m) {
+      const own = m.user_id === mine;
+      const day = fmtD(m.created_at);
+      let h = '';
+      if (day !== st.day) { st.day = day; h += '<div class="cm-day">' + esc(day) + '</div>'; }
+      const del = (own || Auth.can('manageRoles', ME)) ? '<button type="button" data-cdel="' + m.id + '" aria-label="حذف الرسالة">حذف</button>' : '';
+      return h + '<div class="cm-b' + (own ? ' me' : '') + '" data-mid="' + m.id + '"><div class="who"><b>' + esc(own ? 'أنت' : m.user_name) + '</b>' + (own ? '' : '<span>' + esc(Auth.roleLabel(m.role)) + '</span>') + '</div><div class="tx">' + esc(m.text) + '</div><div class="tm"><span dir="ltr">' + fmtT(m.created_at) + '</span>' + del + '</div></div>';
+    }
+    function append(list) {
+      if (!list.length) return;
+      const near = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 120;
+      list.forEach(function (m) { if (m.id > st.last) { msgsEl.insertAdjacentHTML('beforeend', bubble(m)); st.last = m.id; } });
+      if (near || list.length > 5) msgsEl.scrollTop = msgsEl.scrollHeight;
+      window.PortalChat.markSeen(st.ch, st.last);
+      renderList();
+    }
+    async function load() {
+      const ch = st.ch; st.last = 0; st.day = ''; msgsEl.innerHTML = '';
+      headEl.textContent = nameOf(ch);
+      const rows = await D.run(function () { return Auth.request('/api/chat/' + encodeURIComponent(ch) + '/messages'); });
+      if (ch !== st.ch || !rows) return;
+      if (!rows.length) msgsEl.innerHTML = '<p style="margin:auto;color:#6E7681;font-size:14px">ما فيه رسائل للحين. ابدأ المحادثة.</p>';
+      else append(rows);
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    }
+    async function tick() {
+      if (document.hidden || document.getElementById('view-chat').style.display === 'none') return;
+      const ch = st.ch;
+      try {
+        const rows = await Auth.request('/api/chat/' + encodeURIComponent(ch) + '/messages?after=' + st.last);
+        if (ch === st.ch && rows.length) { const ph = msgsEl.querySelector('p'); if (ph) ph.remove(); append(rows); }
+      } catch (e) {}
+    }
+    function select(ch) { st.ch = ch; renderList(); load(); input.focus(); }
+    listEl.addEventListener('click', function (e) { const b = e.target.closest('[data-ch]'); if (b) select(b.getAttribute('data-ch')); });
+    document.getElementById('chat-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const text = input.value.trim(); if (!text) return;
+      input.value = ''; input.style.height = '';
+      const m = await D.run(function () { return Auth.request('/api/chat/' + encodeURIComponent(st.ch) + '/messages', { method: 'POST', body: { text: text } }); });
+      if (!m) { input.value = text; return; }
+      const ph = msgsEl.querySelector('p'); if (ph) ph.remove();
+      append([m]); msgsEl.scrollTop = msgsEl.scrollHeight;
+    });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); document.getElementById('chat-form').requestSubmit(); } });
+    input.addEventListener('input', function () { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; });
+    msgsEl.addEventListener('click', async function (e) {
+      const d = e.target.closest('[data-cdel]'); if (!d || !confirm('تحذف هذي الرسالة؟')) return;
+      const ok = await D.run(function () { return Auth.request('/api/chat/messages/' + d.getAttribute('data-cdel'), { method: 'DELETE' }).then(() => true); });
+      if (ok) { const el = msgsEl.querySelector('[data-mid="' + d.getAttribute('data-cdel') + '"]'); if (el) el.remove(); }
+    });
+    window.addEventListener('chat-summary', function () { if (document.getElementById('view-chat').style.display !== 'none') renderList(); });
+
+    // تنبيه الـ Owner للجميع
+    const annBtn = document.getElementById('chat-announce');
+    if (Auth.can('manageRoles', ME)) annBtn.style.display = '';
+    annBtn.addEventListener('click', function () {
+      let d = document.getElementById('ann-dialog');
+      if (!d) {
+        d = document.createElement('dialog'); d.id = 'ann-dialog';
+        d.style.cssText = 'width:min(480px,94vw);padding:0;border-radius:18px;border:1px solid #333943;background:#15181D;color:#F2F3F5;font-family:inherit';
+        d.innerHTML = '<form id="ann-form" method="dialog" style="display:flex;flex-direction:column;gap:14px;padding:24px"><h2 style="margin:0;font-size:20px">تنبيه للجميع</h2><p style="margin:0;font-size:13.5px;color:#9AA1AC;line-height:1.7">يوصل لكل الموظفين كشريط فوق الشاشة (وكتنبيه جهاز لمن فعّله).</p><textarea id="ann-text" rows="3" maxlength="400" placeholder="مثلاً: اجتماع الفريق الساعة ٥" style="padding:10px 14px;border-radius:10px;border:1px solid #333943;background:#0F1215;color:#F2F3F5;font-family:inherit;font-size:15px;resize:vertical"></textarea><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" id="ann-cancel" style="min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-family:inherit;cursor:pointer">إلغاء</button><button type="submit" style="min-height:44px;padding:0 20px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-family:inherit;font-weight:600;cursor:pointer">أرسل للجميع</button></div></form>';
+        document.body.appendChild(d);
+        d.querySelector('#ann-cancel').addEventListener('click', function () { d.close(); });
+        d.querySelector('#ann-form').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          const text = d.querySelector('#ann-text').value.trim(); if (!text) return;
+          const r = await D.run(function () { return Auth.request('/api/announcements', { method: 'POST', body: { text: text } }); });
+          if (r) { d.querySelector('#ann-text').value = ''; d.close(); D.notify('انرسل التنبيه لكل الفريق.'); }
+        });
+      }
+      d.showModal();
+    });
+    // تنبيهات الجهاز
+    const nb = document.getElementById('chat-notify');
+    function syncNb() { nb.style.display = ('Notification' in window && Notification.permission === 'default') ? '' : 'none'; }
+    nb.addEventListener('click', function () { Notification.requestPermission().then(syncNb); });
+    syncNb();
+
+    renderList();
+    clearInterval(st.timer); st.timer = setInterval(tick, 3000);
+    window.ChatUI = { open: function () { renderList(); load(); window.PortalChat.poll(); } };
+    if (location.hash === '#chat') window.ChatUI.open();
+  };
+  PortalData.ready.then(startup);
+})();
 </script>
 <script src="js/transition.js"></script>
 <script src="js/loading.js"></script>

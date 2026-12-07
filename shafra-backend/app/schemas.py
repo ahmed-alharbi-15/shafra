@@ -308,3 +308,39 @@ class ActivityOut(BaseModel):
     action: str
     detail: str
     created_at: datetime
+
+
+# ---------- Chat / Announcements ----------
+class ChatIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class ChatOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    channel: str
+    user_id: int | None
+    user_name: str
+    role: str
+    text: str
+    created_at: datetime
+
+
+class ChatSummaryRow(BaseModel):
+    channel: str
+    last_id: int
+    last_user_id: int | None
+
+
+class AnnouncementIn(BaseModel):
+    text: str = Field(min_length=1, max_length=400)
+
+
+class AnnouncementOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_name: str
+    text: str
+    created_at: datetime

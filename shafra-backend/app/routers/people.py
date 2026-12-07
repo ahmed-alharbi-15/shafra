@@ -1,14 +1,14 @@
 import secrets
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..config import get_settings, send_mail
-from ..models import STAFF, ActivityLog, Invite, User
-from ..schemas import ActiveIn, ActivityOut, InviteIn, InviteOut, MeetingsIn, NoteIn, PersonOut, RoleIn, UserOut
-from ..security import require, require_staff
+from ..models import STAFF, ActivityLog, Announcement, ChatMessage, Invite, User
+from ..schemas import ActiveIn, ActivityOut, AnnouncementIn, AnnouncementOut, ChatIn, ChatOut, ChatSummaryRow, InviteIn, InviteOut, MeetingsIn, NoteIn, PersonOut, RoleIn, UserOut
+from ..security import can, require, require_staff
 from ..serializers import log_activity, person_out, user_out
 
 router = APIRouter(tags=["People & Roles"])
@@ -139,3 +139,90 @@ def invite_info(token: str, db: Session = Depends(get_db)):
     if not inv or inv.used_at is not None:
         raise HTTPException(status_code=404, detail="الدعوة غير صالحة أو مستخدمة.")
     return {"email": inv.email, "role": inv.role}
+
+
+# ---------- شات الفريق ----------
+def _channel_ok(channel: str, user: User, db: Session) -> bool:
+    """مين يقدر يدخل القناة: عامة لكل الموظفين، الإدارة للـ Owner والأدمن، والخاصة لطرفيها فقط"""
+    if channel == "general":
+        return True
+    if channel == "admins":
+        return can("viewAccounts", user)
+    if channel.startswith("dm:"):
+        try:
+            a, b = (int(x) for x in channel[3:].split("-"))
+        except ValueError:
+            return False
+        if a >= b or user.id not in (a, b):
+            return False
+        other = db.get(User, b if user.id == a else a)
+        return bool(other and other.role in STAFF)
+    return False
+
+
+@router.get("/api/chat/summary", response_model=list[ChatSummaryRow])
+def chat_summary(viewer: User = Depends(require_staff), db: Session = Depends(get_db)):
+    """آخر رسالة في كل قناة أقدر أشوفها — للتنبيه بغير المقروء"""
+    conds = [ChatMessage.channel == "general", ChatMessage.channel.like(f"dm:{viewer.id}-%"), ChatMessage.channel.like(f"dm:%-{viewer.id}")]
+    if can("viewAccounts", viewer):
+        conds.append(ChatMessage.channel == "admins")
+    rows = db.execute(select(ChatMessage.channel, func.max(ChatMessage.id)).where(or_(*conds)).group_by(ChatMessage.channel)).all()
+    out = []
+    for ch, last_id in rows:
+        last = db.get(ChatMessage, last_id)
+        out.append(ChatSummaryRow(channel=ch, last_id=last_id, last_user_id=last.user_id if last else None))
+    return out
+
+
+@router.get("/api/chat/{channel}/messages", response_model=list[ChatOut])
+def chat_messages(channel: str, after: int = 0, viewer: User = Depends(require_staff), db: Session = Depends(get_db)):
+    if not _channel_ok(channel, viewer, db):
+        raise HTTPException(status_code=403, detail="ما عندك صلاحية لهذي القناة.")
+    q = select(ChatMessage).where(ChatMessage.channel == channel)
+    if after > 0:
+        return db.scalars(q.where(ChatMessage.id > after).order_by(ChatMessage.id).limit(100)).all()
+    return list(reversed(db.scalars(q.order_by(ChatMessage.id.desc()).limit(60)).all()))
+
+
+@router.post("/api/chat/{channel}/messages", response_model=ChatOut, status_code=201)
+def chat_send(channel: str, data: ChatIn, viewer: User = Depends(require_staff), db: Session = Depends(get_db)):
+    if not _channel_ok(channel, viewer, db):
+        raise HTTPException(status_code=403, detail="ما عندك صلاحية لهذي القناة.")
+    text = data.text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="الرسالة فاضية.")
+    msg = ChatMessage(channel=channel, user_id=viewer.id, user_name=viewer.name, role=viewer.role, text=text)
+    db.add(msg)
+    db.commit()
+    db.refresh(msg)
+    return msg
+
+
+@router.delete("/api/chat/messages/{msg_id}", status_code=204)
+def chat_delete(msg_id: int, viewer: User = Depends(require_staff), db: Session = Depends(get_db)):
+    msg = db.get(ChatMessage, msg_id)
+    if not msg:
+        return
+    if msg.user_id != viewer.id and not can("manageRoles", viewer):
+        raise HTTPException(status_code=403, detail="تقدر تحذف رسائلك بس.")
+    db.delete(msg)
+    db.commit()
+
+
+# ---------- تنبيه الـ Owner للجميع ----------
+@router.post("/api/announcements", response_model=AnnouncementOut, status_code=201)
+def announce(data: AnnouncementIn, viewer: User = Depends(require("manageRoles")), db: Session = Depends(get_db)):
+    ann = Announcement(user_name=viewer.name, text=data.text.strip())
+    db.add(ann)
+    log_activity(db, viewer, "تنبيه للفريق", ann.text[:80])
+    db.commit()
+    db.refresh(ann)
+    return ann
+
+
+@router.get("/api/announcements", response_model=list[AnnouncementOut])
+def announcements(after: int = 0, _: User = Depends(require_staff), db: Session = Depends(get_db)):
+    q = select(Announcement)
+    if after > 0:
+        return db.scalars(q.where(Announcement.id > after).order_by(Announcement.id).limit(20)).all()
+    return list(reversed(db.scalars(q.order_by(Announcement.id.desc()).limit(1)).all()))

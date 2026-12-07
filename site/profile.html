@@ -231,9 +231,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     const P = D.byId(id) || D.people[0];
     document.title = 'شفرة — ملف ' + P.name;
 
-    document.getElementById('count-tasks').textContent = String(D.tasks.length);
-    document.getElementById('count-people').textContent = String(D.people.length);
-    document.getElementById('count-money').textContent = String(D.moneyEntries.length);
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+    set('count-tasks', D.tasks.length); set('count-people', D.people.length); set('count-money', D.moneyEntries.length);
 
     document.getElementById('others').innerHTML = D.people.map(function (q) {
       const on = q.id === P.id;

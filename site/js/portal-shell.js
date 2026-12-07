@@ -1,7 +1,11 @@
-/* شفرة — يضبط شريط البوابة حسب الشخص الداخل: اسمه، رتبته، وإخفاء اللي ما له صلاحية فيه، وزر الخروج. */
+/* شفرة — يضبط شريط البوابة (قائمة موحّدة لكل الصفحات) حسب رتبة الشخص الداخل: اسمه، رتبته، وإخفاء اللي ما له صلاحية فيه،
+   وزر الخروج، وتنبيهات الشات والتنبيه العام من الـ Owner. */
 (function () {
   const me = Auth.current();
   if (!me) return;
+  const isStaff = Auth.isStaff(me);
+  const canAcc = Auth.can('viewAccounts', me);
+  const canReq = Auth.can('viewRequests', me);
 
   const prof = document.querySelector('a[aria-label="ملفي الشخصي"]');
   if (prof) {
@@ -12,64 +16,147 @@
     if (inner[0]) inner[0].textContent = me.name;
     if (inner[1]) inner[1].textContent = Auth.roleLabel(me.role) + ' · ملفي الشخصي';
   }
-  document.querySelectorAll('a[href^="profile.html?id="]').forEach(function (a) {
-    if (a !== prof && /id=ahmed$/.test(a.getAttribute('href')) && a.closest('.portal-bottomnav')) a.href = 'profile.html?id=' + me.id;
-  });
 
-  if (!Auth.can('viewAccounts', me)) {
-    document.querySelectorAll('a[href="accounts.html"]').forEach(function (a) { a.style.display = 'none'; });
+  /* ---------- القائمة الموحّدة ---------- */
+  const IC = {
+    tasks: '<path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"></path>',
+    people: '<circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M17 14.5c2.3.2 4 1.8 4.5 5"></path>',
+    chat: '<path d="M4 5h16a1 1 0 011 1v9a1 1 0 01-1 1H10l-5 4v-4H4a1 1 0 01-1-1V6a1 1 0 011-1z"></path>',
+    overview: '<rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect>',
+    requests: '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>',
+    money: '<rect x="2.5" y="6" width="19" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6 9.5v5M18 9.5v5"></path>',
+    works: '<rect x="3" y="4" width="18" height="14" rx="2"></rect><path d="M8 21h8M12 18v3"></path>',
+    activity: '<path d="M3 12h4l3-8 4 16 3-8h4"></path>',
+    user: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-4 4-6 8-6s7 2 8 6"></path>'
+  };
+  const ITEMS = [
+    { g: 'الفريق' },
+    { k: 'tasks', label: 'المهام', href: 'team.html#tasks', count: 'count-tasks' },
+    { k: 'people', label: 'الموظفين', href: 'team.html#people', count: 'count-people' },
+    { k: 'chat', label: 'الشات', href: 'team.html#chat', count: 'count-chat' },
+    { g: canAcc ? 'الإدارة' : 'العملاء' },
+    { k: 'overview', label: 'نظرة عامة', href: 'accounts.html#overview', tab: 'overview', need: canAcc },
+    { k: 'requests', label: 'طلبات العملاء', href: 'accounts.html#requests-admin', tab: 'requests-admin', count: 'count-requests', need: canReq },
+    { k: 'money', label: 'الحسابات والدخل', href: 'accounts.html#income-admin', tab: 'income-admin', count: 'count-money', need: canAcc },
+    { k: 'works', label: 'الأعمال المعروضة', href: 'accounts.html#works-admin', tab: 'works-admin', need: canAcc },
+    { k: 'activity', label: 'سجل النشاط', href: 'accounts.html#activity-admin', tab: 'activity-admin', need: canAcc }
+  ];
+  const svg = (k) => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + '</svg>';
+  const css = document.createElement('style');
+  css.textContent = '.side-btn{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border-radius:10px;font-size:15px;background:transparent;color:#B4BAC4;font-weight:500;text-decoration:none;box-sizing:border-box}' +
+    '.side-btn[aria-current="page"]{background:#1E2228;color:#F2F3F5;font-weight:600}' +
+    '.side-grp{margin:14px 12px 4px;font-size:12px;color:#6E7681;font-weight:500}.side-grp:first-child{margin-top:0}' +
+    '.nav-badge{color:#0D0F12!important;background:var(--accent);padding:1px 7px;border-radius:99px;opacity:1!important;font-weight:600}';
+  document.head.appendChild(css);
+
+  const nav = document.querySelector('nav[aria-label="أقسام البوابة"]');
+  if (nav && isStaff) {
+    let html = '', pendingGroup = '';
+    ITEMS.forEach(function (it) {
+      if (it.g) { pendingGroup = '<p class="side-grp">' + it.g + '</p>'; return; }
+      if (it.need === false) return;
+      if (pendingGroup) { html += pendingGroup; pendingGroup = ''; }
+      html += '<a href="' + it.href + '" class="side-btn" data-nav="' + it.k + '"' + (it.tab ? ' data-acc-tab="' + it.tab + '"' : '') + '>' + svg(it.k) +
+        '<span style="flex: 1; text-align: right">' + it.label + '</span>' + (it.count ? '<span class="mono" id="' + it.count + '" style="font-size: 12px; opacity: .8"></span>' : '') + '</a>';
+    });
+    nav.innerHTML = html;
   }
-  // طلبات العملاء (من صفحة تواصل): تظهر للـ Owner والأدمن فقط، مع عدد غير المقروء
-  if (Auth.can('viewRequests', me) && document.getElementById('count-requests')) {
-    const b0 = document.getElementById('count-requests');
-    Auth.request('/api/contact/admin/all').then(function (rows) {
-      const fresh = rows.filter(function (r) { return !r.is_read; }).length;
-      if (fresh) { b0.textContent = String(fresh); b0.style.cssText += ';color:#0D0F12;background:var(--accent);padding:1px 7px;border-radius:99px;opacity:1;font-weight:600'; }
-    }).catch(function () {});
-  } else if (Auth.can('viewRequests', me)) {
-    const nav = document.querySelector('nav[aria-label="أقسام البوابة"]');
-    const tpl = nav && nav.querySelector('a.side-btn');
-    if (tpl) {
-      const a = tpl.cloneNode(true);
-      a.href = 'accounts.html#requests-admin';
-      const label = a.querySelector('span[style*="flex: 1"]');
-      if (label) label.textContent = 'طلبات العملاء';
-      const badge = a.querySelector('.mono');
-      if (badge) { badge.id = 'count-requests'; badge.textContent = ''; }
-      const svg = a.querySelector('svg');
-      if (svg) svg.innerHTML = '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>';
-      a.removeAttribute('aria-current');
-      a.addEventListener('click', function (e) {
-        const box = document.getElementById('requests-admin');
-        if (!box) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (window.showAccTab) window.showAccTab('requests-admin');
-        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        try { history.replaceState(null, '', '#requests-admin'); } catch (x) {}
-      }, true);
-      nav.appendChild(a);
-      if (location.hash === '#requests-admin') setTimeout(function () {
-        const box = document.getElementById('requests-admin');
-        if (box) box.scrollIntoView({ block: 'start' });
-      }, 400);
-      Auth.request('/api/contact/admin/all').then(function (rows) {
-        const fresh = rows.filter(function (r) { return !r.is_read; }).length;
-        if (badge && fresh) { badge.textContent = String(fresh); badge.style.cssText += ';color:#0D0F12;background:var(--accent);padding:1px 7px;border-radius:99px;opacity:1;font-weight:600'; }
+  // شريط الجوال السفلي
+  const bn = document.querySelector('.portal-bottomnav');
+  if (bn && isStaff) {
+    const b = [['tasks', 'المهام', 'team.html#tasks'], ['people', 'الموظفين', 'team.html#people'], ['chat', 'الشات', 'team.html#chat']];
+    b.push(canAcc ? ['money', 'الإدارة', 'accounts.html#overview'] : ['requests', 'الطلبات', 'accounts.html#requests-admin']);
+    b.push(['user', 'ملفي', 'profile.html?id=' + me.id]);
+    bn.innerHTML = b.map(function (x) { return '<a href="' + x[2] + '" data-nav="' + (x[0] === 'user' ? 'profile' : x[0] === 'money' ? 'overview' : x[0]) + '" aria-current="false">' + svg(x[0]) + '<span>' + x[1] + '</span></a>'; }).join('');
+  }
+  function setActive() {
+    const page = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
+    const h = location.hash.slice(1);
+    let k = '';
+    if (page === 'team') k = h === 'people' ? 'people' : h === 'chat' ? 'chat' : 'tasks';
+    else if (page === 'accounts') k = { 'overview': 'overview', 'requests-admin': 'requests', 'income-admin': 'money', 'works-admin': 'works', 'activity-admin': 'activity' }[h] || (canAcc ? 'overview' : 'requests');
+    else if (page === 'profile') k = 'profile';
+    document.querySelectorAll('[data-nav]').forEach(function (a) {
+      if (a.getAttribute('data-nav') === k) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+  setActive();
+  window.addEventListener('hashchange', setActive);
+  window.addEventListener('shafra-nav', setActive);
+
+  const badgeStyle = (el, n) => { if (!el) return; el.textContent = n ? String(n) : ''; el.classList.toggle('nav-badge', !!n); };
+  // طلبات العملاء: عدد غير المقروء
+  if (canReq) {
+    Auth.request('/api/contact/admin/all').then(function (rows) { badgeStyle(document.getElementById('count-requests'), rows.filter(function (r) { return !r.is_read; }).length); }).catch(function () {});
+  }
+
+  /* ---------- الشات: غير المقروء + تنبيهات الجهاز، والتنبيه العام من الـ Owner ---------- */
+  if (isStaff) {
+    const SEEN = 'shafra_chat_seen_' + me.id, ANN = 'shafra_ann_seen_' + me.id;
+    const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+    const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+    const mine = Number(me.apiId || me.id);
+    const state = { rows: [], prev: null };
+    window.PortalChat = {
+      me: me, mine: mine,
+      seen: () => rd(SEEN, {}),
+      markSeen: function (channel, id) { const s = rd(SEEN, {}); if ((s[channel] || 0) < id) { s[channel] = id; wr(SEEN, s); } recount(); },
+      unread: function (channel) { const r = state.rows.filter((x) => x.channel === channel)[0]; return !!r && r.last_user_id !== mine && r.last_id > (rd(SEEN, {})[channel] || 0); },
+      rows: () => state.rows, poll: pollSummary
+    };
+    function recount() {
+      const s = rd(SEEN, {});
+      const n = state.rows.filter((r) => r.last_user_id !== mine && r.last_id > (s[r.channel] || 0)).length;
+      badgeStyle(document.getElementById('count-chat'), n);
+      document.title = (n ? '(' + n + ') ' : '') + document.title.replace(/^\(\d+\)\s*/, '');
+      window.dispatchEvent(new CustomEvent('chat-summary'));
+    }
+    function pollSummary() {
+      return Auth.request('/api/chat/summary').then(function (rows) {
+        const s = rd(SEEN, {});
+        if (state.prev) {
+          rows.forEach(function (r) {
+            const before = state.prev[r.channel] || 0;
+            if (r.last_id > before && r.last_user_id !== mine && r.last_id > (s[r.channel] || 0) && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
+              try { new Notification('رسالة جديدة في شفرة', { body: r.channel === 'general' ? 'في الشات العام' : r.channel === 'admins' ? 'في شات الإدارة' : 'رسالة خاصة', icon: 'icon-192.png' }); } catch (e) {}
+            }
+          });
+        }
+        state.prev = {}; rows.forEach(function (r) { state.prev[r.channel] = r.last_id; });
+        state.rows = rows; recount();
       }).catch(function () {});
     }
-  }
-
-  if (Auth.can('viewRequests', me) && !Auth.can('viewAccounts', me)) {
-    const bn = document.querySelector('.portal-bottomnav');
-    const tplA = bn && bn.querySelector('a');
-    if (bn && tplA && !bn.querySelector('a[href="accounts.html#requests-admin"]')) {
-      const a = tplA.cloneNode(true);
-      a.href = 'accounts.html#requests-admin'; a.setAttribute('aria-current', 'false');
-      const sp = a.querySelector('span'); if (sp) sp.textContent = 'الطلبات';
-      const svg = a.querySelector('svg'); if (svg) svg.innerHTML = '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>';
-      bn.insertBefore(a, bn.querySelector('a[href^="profile.html"]'));
+    function banner(a) {
+      let box = document.getElementById('ann-box');
+      if (!box) {
+        box = document.createElement('div'); box.id = 'ann-box'; box.setAttribute('role', 'alert');
+        box.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10000;display:flex;flex-direction:column;gap:8px;width:min(560px,94vw)';
+        document.body.appendChild(box);
+      }
+      const el = document.createElement('div');
+      el.style.cssText = 'display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:14px;background:#B8F34A;color:#0D0F12;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:15px;line-height:1.7';
+      const t = document.createElement('div'); t.style.cssText = 'flex:1;min-width:0';
+      const who = document.createElement('b'); who.textContent = 'تنبيه من ' + a.user_name + ': ';
+      t.appendChild(who); t.appendChild(document.createTextNode(a.text));
+      const x = document.createElement('button'); x.type = 'button'; x.textContent = 'تمام';
+      x.style.cssText = 'flex:none;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#0D0F12;color:#B8F34A;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer';
+      x.addEventListener('click', function () { el.remove(); });
+      el.appendChild(t); el.appendChild(x); box.appendChild(el);
+      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) { try { new Notification('تنبيه من ' + a.user_name, { body: a.text, icon: 'icon-192.png' }); } catch (e) {} }
     }
+    function pollAnn() {
+      const last = rd(ANN, null);
+      Auth.request('/api/announcements' + (last ? '?after=' + last : '')).then(function (rows) {
+        if (!rows.length) return;
+        const top = rows[rows.length - 1].id;
+        rows.forEach(function (a) { if (a.user_name !== me.name && (last || Date.now() - new Date(a.created_at).getTime() < 600000)) banner(a); });
+        wr(ANN, top);
+      }).catch(function () {});
+    }
+    window.PortalAnnounce = { refresh: pollAnn };
+    setTimeout(function () { pollSummary(); pollAnn(); }, 1200);
+    setInterval(function () { if (!document.hidden) { pollSummary(); pollAnn(); } }, 15000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { pollSummary(); pollAnn(); } });
   }
 
   const side = document.querySelector('[data-portal-sidebar]');

@@ -228,12 +228,40 @@
       </div>
       </div><!-- /income-admin -->
 
-    <section id="works-admin" aria-labelledby="works-admin-h" style="display: flex; flex-direction: column; gap: 12px">
-      <div style="display: flex; flex-direction: column; gap: 4px">
-        <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> الموقع العام</p>
-        <h2 id="works-admin-h" style="margin: 0; font-size: 19px; font-weight: 700">الأعمال المعروضة</h2>
-        <p style="margin: 0; color: #9AA1AC; font-size: 12.5px">اللي تضيفه هنا يطلع في صفحة الأعمال والرئيسية. الأعمال غير المنشورة تبقى مخفية عن الزوار.</p>
+    <section id="works-admin" aria-labelledby="works-admin-h" style="display: flex; flex-direction: column; gap: 18px">
+      <style>
+        .wk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+        .wk-card{display:flex;flex-direction:column;background:#15181D;border:1px solid #262A31;border-radius:16px;overflow:hidden;transition:border-color .15s,transform .15s}
+        .wk-card:hover{border-color:#3A4A1C;transform:translateY(-2px)}
+        .wk-card.off{opacity:.65}
+        .wk-th{position:relative;aspect-ratio:16/9;background:#101317;border-bottom:1px solid #262A31;display:flex;align-items:center;justify-content:center;overflow:hidden}
+        .wk-th img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+        .wk-th .ph{font-size:40px;color:var(--accent);font-family:'JetBrains Mono',monospace}
+        .wk-pill{position:absolute;top:10px;inset-inline-start:10px;font-size:11.5px;padding:3px 10px;border-radius:99px;background:rgba(13,15,18,.85);border:1px solid #333943;color:#C9CED6}
+        .wk-pill.on{border-color:#3A4A1C;color:var(--accent)}
+        .wk-body{padding:14px 16px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
+        .wk-body h3{margin:0;font-size:17px;font-weight:600}
+        .wk-body p{margin:0;font-size:13px;color:#9AA1AC;line-height:1.7;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+        .wk-tags{display:flex;flex-wrap:wrap;gap:6px}
+        .wk-tags span{font-size:12px;padding:3px 10px;border-radius:99px;background:#1E2228;color:#C9CED6}
+        .wk-act{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 12px;border-top:1px solid #22262D}
+        .wk-act button{min-height:44px;padding:0 12px;border-radius:9px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-size:13px;font-family:inherit;cursor:pointer}
+        .wk-act button:hover{background:#1A1E24}
+        .wk-act .sp{flex:1}
+        .wk-act .red{color:#FF8A8A;border-color:#4A2A2A}
+        .wk-stat{padding:14px 16px;background:#15181D;border:1px solid #262A31;border-radius:14px;display:flex;flex-direction:column;gap:4px}
+        .wk-stat small{font-size:12.5px;color:#9AA1AC}.wk-stat b{font-size:26px;font-family:'JetBrains Mono',monospace}
+      </style>
+      <div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> الموقع العام</p>
+          <h2 id="works-admin-h" style="margin: 0; font-size: 26px; font-weight: 700">الأعمال المعروضة</h2>
+          <p style="margin: 0; color: #9AA1AC; font-size: 13.5px">اللي تضيفه هنا يطلع في صفحة الأعمال والرئيسية. الأعمال المخفية ما يشوفها الزوار.</p>
+        </div>
+        <button type="button" id="w-add-toggle" style="min-height: 44px; padding: 0 20px; border-radius: 10px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 14.5px; font-family: inherit; cursor: pointer">+ إضافة عمل</button>
       </div>
+      <div id="w-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px"></div>
+      <div id="work-form-wrap" style="display: none">
       <form id="work-form" class="pulse-border" style="padding: 14px 16px; background: #15181D; border: 1px solid #262A31; border-radius: 12px; display: flex; flex-direction: column; gap: 10px" novalidate>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px">
           <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: #B4BAC4">اسم العمل<input id="w-title" type="text" maxlength="200" placeholder="مثلاً: موقع مطعم الشرق" style="min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 13px; font-family: inherit; box-sizing: border-box; width: 100%"></label>
@@ -275,12 +303,13 @@
         <p id="w-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px"></p>
         <div><button type="submit" style="min-height: 38px; padding: 0 18px; border-radius: 9px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 13.5px; font-family: inherit; cursor: pointer">أضف العمل</button> <button type="button" id="w-cancel" style="display: none; min-height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 13.5px; font-family: inherit; cursor: pointer; margin-inline-start: 8px">إلغاء التعديل</button></div>
       </form>
-      <div id="work-static" style="display: none; flex-direction: column; gap: 6px; padding: 12px 14px; background: #15181D; border: 1px dashed #333943; border-radius: 12px">
-        <span style="font-size: 13.5px; font-weight: 600">أعمال ثابتة في الموقع (مو في لوحة التعديل)</span>
+      </div>
+      <div id="work-static" style="display: none; flex-direction: column; gap: 6px; padding: 16px 18px; background: #15181D; border: 1px dashed #3A4A1C; border-radius: 14px">
+        <span style="font-size: 14.5px; font-weight: 600">أعمال ثابتة في الموقع (مو في لوحة التعديل)</span>
         <span style="font-size: 12px; color: #9AA1AC">اضغط «استيراد للتعديل» عشان تقدر تعدّل اسمها ووصفها وصورتها وترتيبها من هنا. صفحة تفاصيل المشروع نفسها تبقى كما هي.</span>
         <div id="work-static-list" style="display: flex; flex-direction: column; gap: 6px"></div>
       </div>
-      <div id="work-list" style="display: flex; flex-direction: column; gap: 6px"></div>
+      <div id="work-list" class="wk-grid"></div>
       <p id="work-empty" style="display: none; margin: 0; padding: 20px; text-align: center; color: #9AA1AC; background: #15181D; border: 1px solid #262A31; border-radius: 14px">ما أضفت أي عمل للحين. أول عمل تضيفه يطلع في صفحة الأعمال.</p>
     </section>
 
@@ -555,23 +584,30 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     function render(items) {
       cache = items;
       empty.style.display = items.length ? 'none' : '';
-      list.innerHTML = items.map(function (w) {
-        return '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 9px 14px; background: #15181D; border: 1px solid #262A31; border-radius: 10px">' +
-          '<div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">' + esc(w.title) + '</span>' +
-          '<span style="font-size: 12px; color: #9AA1AC">' + (w.cats || []).map(function (c) { return esc(CAT[c] || c); }).join(' · ') + '</span></div>' +
-          '<span style="font-size: 11.5px; padding: 3px 9px; border-radius: 99px; background: #1E2228; color: ' + (w.image_url ? 'var(--accent)' : '#6E7681') + '">' + (w.image_url ? '١ صورة' : 'بدون صورة') + '</span>' +
-          '<span style="font-size: 11.5px; padding: 3px 9px; border-radius: 99px; ' + (w.is_published ? 'background: rgba(184,243,74,.14); color: var(--accent)' : 'background: #1E2228; color: #9AA1AC') + '">' + (w.is_published ? 'منشور' : 'مخفي') + '</span>' +
-          '<button type="button" data-toggle="' + w.id + '" data-pub="' + (w.is_published ? '1' : '0') + '" style="' + btn + '">' + (w.is_published ? 'إخفاء' : 'نشر') + '</button>' +
-          '<span style="display:inline-flex;gap:4px"><button type="button" data-move="up" data-id="' + w.id + '" aria-label="فوق" style="' + btn + ';padding:0 9px">▲</button><button type="button" data-move="down" data-id="' + w.id + '" aria-label="تحت" style="' + btn + ';padding:0 9px">▼</button></span>' +
-          '<button type="button" data-edit="' + w.id + '" style="' + btn + '">تعديل</button>' +
-          '<button type="button" data-del="' + w.id + '" style="' + btn + '; color: #FF8A8A; border-color: #4A2A2A">حذف</button></div>';
+      var pub = items.filter(function (w) { return w.is_published; }).length, imgs = items.filter(function (w) { return w.image_url; }).length;
+      var st = function (l, n) { return '<div class="wk-stat"><small>' + l + '</small><b>' + n + '</b></div>'; };
+      document.getElementById('w-stats').innerHTML = st('كل الأعمال', items.length) + st('منشورة', pub) + st('مخفية', items.length - pub) + st('بصور', imgs);
+      list.innerHTML = items.map(function (w, i) {
+        var th = w.image_url ? '<img src="' + esc(w.image_url) + '" alt="' + esc(w.title) + '" loading="lazy">' : '<span class="ph">' + esc((w.title || '?').trim().charAt(0)) + '</span>';
+        return '<article class="wk-card' + (w.is_published ? '' : ' off') + '"><div class="wk-th">' + th + '<span class="wk-pill' + (w.is_published ? ' on' : '') + '">' + (w.is_published ? 'منشور' : 'مخفي') + '</span></div>' +
+          '<div class="wk-body"><h3>' + esc(w.title) + '</h3><div class="wk-tags">' + (w.cats || []).map(function (c) { return '<span>' + esc(CAT[c] || c) + '</span>'; }).join('') + '</div>' + (w.desc ? '<p>' + esc(w.desc) + '</p>' : '') + '</div>' +
+          '<div class="wk-act"><button type="button" data-edit="' + w.id + '">تعديل</button><button type="button" data-toggle="' + w.id + '" data-pub="' + (w.is_published ? '1' : '0') + '">' + (w.is_published ? 'إخفاء' : 'نشر') + '</button>' +
+          '<button type="button" data-move="up" data-id="' + w.id + '" aria-label="قدّم" ' + (i === 0 ? 'disabled' : '') + '>▲</button><button type="button" data-move="down" data-id="' + w.id + '" aria-label="أخّر" ' + (i === items.length - 1 ? 'disabled' : '') + '>▼</button><span class="sp"></span>' +
+          '<button type="button" class="red" data-del="' + w.id + '">حذف</button></div></article>';
       }).join('');
     }
+    var wrap = document.getElementById('work-form-wrap'), addToggle = document.getElementById('w-add-toggle');
+    addToggle.addEventListener('click', function () {
+      var open = wrap.style.display !== 'none';
+      if (open) { resetForm(); showErr(''); return; }
+      resetForm(); wrap.style.display = ''; addToggle.textContent = 'إغلاق النموذج'; document.getElementById('w-title').focus();
+    });
     var form = document.getElementById('work-form'), cancelBtn = document.getElementById('w-cancel'), submitBtn = form.querySelector('button[type="submit"]'), addLabel = submitBtn.textContent;
     function resetForm() {
       editId = null; form.reset(); document.getElementById('w-img').value = ''; showPrev();
       document.querySelector('input[name="w-cat"][value="site"]').checked = true; document.getElementById('w-pub').checked = true;
       submitBtn.textContent = addLabel; cancelBtn.style.display = 'none';
+      wrap.style.display = 'none'; addToggle.textContent = '+ إضافة عمل';
     }
     function startEdit(w) {
       editId = w.id;
@@ -582,7 +618,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       document.getElementById('w-desc').value = w.desc || '';
       document.querySelectorAll('input[name="w-cat"]').forEach(function (c) { c.checked = (w.cats || []).indexOf(c.value) !== -1; });
       document.getElementById('w-pub').checked = !!w.is_published;
-      submitBtn.textContent = 'حفظ التعديل'; cancelBtn.style.display = '';
+      submitBtn.textContent = 'حفظ التعديل'; cancelBtn.style.display = ''; wrap.style.display = ''; addToggle.textContent = 'إغلاق النموذج';
       showErr(''); form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     cancelBtn.addEventListener('click', function () { resetForm(); showErr(''); });
