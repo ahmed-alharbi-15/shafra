@@ -67,6 +67,7 @@
     </a>
 
     <nav aria-label="أقسام البوابة" style="display: flex; flex-direction: column; gap: 4px">
+      <p style="margin: 0 12px 4px; font-size: 12px; color: #6E7681; font-weight: 500">الفريق</p>
       <a href="team.html" class="side-btn" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; font-size: 15px; background: transparent; color: #B4BAC4; font-weight: 500; text-decoration: none; box-sizing: border-box">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"></path></svg>
         <span style="flex: 1; text-align: right">المهام</span>
@@ -77,11 +78,32 @@
         <span style="flex: 1; text-align: right">الموظفين</span>
         <span class="mono" id="count-people" style="font-size: 12px; opacity: .8"></span>
       </a>
-      <button type="button" aria-current="page" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; border: 0; font-size: 15px; background: #1E2228; color: #F2F3F5; font-weight: 600">
+      <p style="margin: 14px 12px 4px; font-size: 12px; color: #6E7681; font-weight: 500">الإدارة</p>
+      <a href="#overview" class="side-btn" data-acc-tab="overview" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; font-size: 15px; background: transparent; color: #B4BAC4; font-weight: 500; text-decoration: none; box-sizing: border-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>
+        <span style="flex: 1; text-align: right">نظرة عامة</span>
+        
+      </a>
+      <a href="#requests-admin" class="side-btn" data-acc-tab="requests-admin" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; font-size: 15px; background: transparent; color: #B4BAC4; font-weight: 500; text-decoration: none; box-sizing: border-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path></svg>
+        <span style="flex: 1; text-align: right">طلبات العملاء</span>
+        <span class="mono" id="count-requests" style="font-size: 12px; opacity: .8"></span>
+      </a>
+      <a href="#income-admin" class="side-btn" data-acc-tab="income-admin" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; font-size: 15px; background: transparent; color: #B4BAC4; font-weight: 500; text-decoration: none; box-sizing: border-box">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6 9.5v5M18 9.5v5"></path></svg>
-        <span style="flex: 1; text-align: right">الحسابات</span>
+        <span style="flex: 1; text-align: right">الحسابات والدخل</span>
         <span class="mono" id="count-money" style="font-size: 12px; opacity: .8"></span>
-      </button>
+      </a>
+      <a href="#works-admin" class="side-btn" data-acc-tab="works-admin" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; font-size: 15px; background: transparent; color: #B4BAC4; font-weight: 500; text-decoration: none; box-sizing: border-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"></rect><path d="M8 21h8M12 18v3"></path></svg>
+        <span style="flex: 1; text-align: right">الأعمال المعروضة</span>
+        
+      </a>
+      <a href="#activity-admin" class="side-btn" data-acc-tab="activity-admin" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; font-size: 15px; background: transparent; color: #B4BAC4; font-weight: 500; text-decoration: none; box-sizing: border-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>
+        <span style="flex: 1; text-align: right">سجل النشاط</span>
+        
+      </a>
     </nav>
 
     <a href="profile.html?id=ahmed" aria-label="ملفي الشخصي" style="margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: #15181D; border: 1px solid #22262D; color: #F2F3F5; text-align: right; width: 100%; box-sizing: border-box; text-decoration: none">
@@ -96,7 +118,9 @@
   <!-- CONTENT -->
   <main data-portal-main style="flex: 999 1 560px; min-width: 0; padding: 32px clamp(16px, 3vw, 40px) 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
     <style>
-      .acc-tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;border-bottom:1px solid #22262D;scrollbar-width:thin}
+      .acc-tabs{display:none;gap:8px;overflow-x:auto;padding-bottom:4px;border-bottom:1px solid #22262D;scrollbar-width:thin}
+      @media (max-width:760px){.acc-tabs{display:flex}}
+      .side-btn[aria-current="page"]{background:#1E2228!important;color:#F2F3F5!important;font-weight:600!important}
       .acc-tab{flex:0 0 auto;min-height:44px;padding:0 18px;border-radius:10px 10px 0 0;border:1px solid transparent;border-bottom:0;background:transparent;color:#9AA1AC;font-family:inherit;font-size:15px;font-weight:500;cursor:pointer;white-space:nowrap}
       .acc-tab:hover{color:#E7EAEE}
       .acc-tab[aria-selected="true"]{background:#15181D;border-color:#262A31;color:var(--accent);font-weight:700}
@@ -104,8 +128,8 @@
     </style>
     <div class="acc-tabs" role="tablist" aria-label="أقسام الإدارة">
       <button type="button" role="tab" class="acc-tab" data-acc-tab="overview" id="overview-tab">نظرة عامة</button>
-      <button type="button" role="tab" class="acc-tab" data-acc-tab="income-admin" id="income-tab">الحسابات والدخل</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="requests-admin" id="requests-tab">طلبات العملاء</button>
+      <button type="button" role="tab" class="acc-tab" data-acc-tab="income-admin" id="income-tab">الحسابات والدخل</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="works-admin" id="works-tab">الأعمال المعروضة</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="activity-admin" id="activity-tab">سجل النشاط</button>
     </div>
@@ -733,14 +757,15 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
 (function () {
   var IDS = ['overview', 'income-admin', 'requests-admin', 'works-admin', 'activity-admin'];
   var tabs = document.querySelectorAll('[data-acc-tab]');
+  var nav = document.querySelectorAll('a[data-acc-tab]');
   function show(id, push) {
     if (IDS.indexOf(id) < 0) id = 'overview';
     IDS.forEach(function (i) { var el = document.getElementById(i); if (el) el.style.display = (i !== id) ? 'none' : 'flex'; });
-    tabs.forEach(function (t) { var on = t.getAttribute('data-acc-tab') === id; t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1; });
+    tabs.forEach(function (t) { var on = t.getAttribute('data-acc-tab') === id; t.setAttribute('aria-selected', on ? 'true' : 'false'); if (t.tagName === 'A') { if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); } else t.tabIndex = on ? 0 : -1; });
     if (push) { try { history.replaceState(null, '', '#' + id); } catch (e) {} }
   }
   window.showAccTab = function (id) { show(id, true); };
-  tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-acc-tab'), true); }); });
+  tabs.forEach(function (t) { t.addEventListener('click', function (e) { if (t.tagName === 'A') e.preventDefault(); show(t.getAttribute('data-acc-tab'), true); }); });
   window.addEventListener('hashchange', function () { show(location.hash.slice(1), false); });
   show(location.hash.slice(1), false);
 })();

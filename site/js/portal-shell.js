@@ -20,7 +20,13 @@
     document.querySelectorAll('a[href="accounts.html"]').forEach(function (a) { a.style.display = 'none'; });
   }
   // طلبات العملاء (من صفحة تواصل): تظهر للـ Owner والأدمن فقط، مع عدد غير المقروء
-  if (Auth.can('viewAccounts', me)) {
+  if (Auth.can('viewAccounts', me) && document.getElementById('count-requests')) {
+    const b0 = document.getElementById('count-requests');
+    Auth.request('/api/contact/admin/all').then(function (rows) {
+      const fresh = rows.filter(function (r) { return !r.is_read; }).length;
+      if (fresh) { b0.textContent = String(fresh); b0.style.cssText += ';color:#0D0F12;background:var(--accent);padding:1px 7px;border-radius:99px;opacity:1;font-weight:600'; }
+    }).catch(function () {});
+  } else if (Auth.can('viewAccounts', me)) {
     const nav = document.querySelector('nav[aria-label="أقسام البوابة"]');
     const tpl = nav && nav.querySelector('a.side-btn');
     if (tpl) {
