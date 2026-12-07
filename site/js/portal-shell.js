@@ -38,6 +38,7 @@
         if (!box) return;
         e.preventDefault();
         e.stopPropagation();
+        if (window.showAccTab) window.showAccTab('requests-admin');
         box.scrollIntoView({ behavior: 'smooth', block: 'start' });
         try { history.replaceState(null, '', '#requests-admin'); } catch (x) {}
       }, true);
