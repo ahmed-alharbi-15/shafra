@@ -58,28 +58,41 @@ const ProjectsData = [
     gallery: ['[لقطة: الشاشة الرئيسية]', '[لقطة: نسخة الجوال]']
   },
   {
-    id: 'dash-1',
-    personal: false,
+    id: 'wafr',
+    personal: true,
     filterCats: 'dash',
     kind: 'dash',
     tags: ['داشبورد'],
-    title: '[اسم مشروع لوحة التحكم]',
-    summary: '[وش تدير اللوحة ولمين — مثلاً طلبات مطعم أو مخزون محل]',
-    metaDescription: '[وش تدير اللوحة ولمين — مثلاً طلبات مطعم أو مخزون محل]',
-    meta: { type: 'داشبورد', audience: '[الجمهور المستهدف]', year: '[السنة]', url: '[رابط اللوحة]' },
-    heroNote: '[ضع هنا لقطة شاشة حقيقية من اللوحة]',
-    challenge: { title: '[عنوان التحدي]', body: '[صف المشكلة اللي كانت تواجه العميل قبل اللوحة]' },
-    solution: { title: '[عنوان الحل]', body: '[صف كيف حلّت اللوحة هذي المشكلة]' },
+    title: 'وَفْر',
+    summary: 'داشبورد ادخار ذكي يقولك كم تقدر تصرف بأمان كل يوم، ويقترح عليك وين تحوّل اللي وفّرته — والقرار لك.',
+    metaDescription: 'وَفْر: داشبورد ادخار ذكي بالعربي يحسب المتاح للإنفاق يومياً، مع مستشار ذكي وقواعد ادخار تلقائية وتقرير شهري. نموذج تفاعلي من أعمال شفرة.',
+    meta: { type: 'داشبورد (نموذج تفاعلي)', audience: 'الأفراد في السعودية', year: '2026', url: 'https://shafra-taupe.vercel.app/demos/wafr.html' },
+    heroNote: '',
+    heroImage: 'assets/images/projects/wafr/home.png',
+    challenge: { title: 'تعرف كم صرفت… بس كم تقدر تصرف؟', body: 'أغلب تطبيقات الميزانية تعرض لك وين راحت فلوسك بعد ما راحت. اللي يحتاجه الناس فعلاً رقم واحد واضح: كم أقدر أصرف اليوم بدون ما أخرب خطتي، ومن يوم الراتب ليوم الراتب.' },
+    solution: { title: 'رقم يومي + مستشار يقترح وأنت تقرر', body: 'لوحة تحسب المتاح للإنفاق الآمن من الراتب ويومه والالتزامات ونسبة الادخار، وتقسمه على الأيام الباقية. ومعها مستشار ذكي يلاحظ التوفير ويقترح وين يروح، وقواعد تدّخر عنك تلقائياً. التطبيق ما يمسك فلوسك، يتابعها ويذكّرك بس.' },
     features: [
-      { icon: 'shield', title: '[ميزة 1]', body: '[وصف مختصر للميزة]' },
-      { icon: 'cube', title: '[ميزة 2]', body: '[وصف مختصر للميزة]' }
+      { icon: 'bolt', title: 'المتاح للإنفاق الآمن', body: 'رقم يومي لين الراتب الجاي، يتحدث مع كل فاتورة.' },
+      { icon: 'spark', title: 'مستشار ذكي', body: 'يقترح تحويل التوفير لهدف تختاره، وزر تراجع لو غيّرت رأيك.' },
+      { icon: 'filter', title: 'فاتورة من رسالة البنك', body: 'الصق رسالة SMS ويطلع المبلغ والمحل والتصنيف تلقائياً.' },
+      { icon: 'cube', title: 'قواعد ذكية', body: 'تقريب الفكة، ادخار يوم الراتب، وتنبيه قبل السقف.' },
+      { icon: 'shield', title: 'حارس الاشتراكات', body: 'يجمع اشتراكاتك المتكررة ويسألك شهرياً إذا لسا تحتاجها.' },
+      { icon: 'image', title: 'تقرير شهري', body: 'ملخص الشهر ومقارنة بالشهر اللي قبله، وتطبعه PDF.' }
     ],
     stack: {
-      frontend: { owner: 'أحمد الحربي', items: ['[TECH STACK]'] },
-      backend: { owner: 'نايف الحربي', items: ['[TECH STACK]'] }
+      frontend: { owner: 'أحمد الحربي', items: ['HTML', 'CSS', 'JavaScript', 'RTL', 'الوضع الليلي', 'Vercel'] },
+      backend: { owner: 'نايف الحربي', items: ['مخطط: FastAPI', 'PostgreSQL'] }
     },
-    gallery: ['[لقطة: الشاشة الرئيسية]', '[لقطة: تقرير أو جدول]']
+    gallery: [
+      { src: 'assets/images/projects/wafr/dark.png', alt: 'داشبورد وَفْر بالوضع الليلي' },
+      { src: 'assets/images/projects/wafr/mobile.png', alt: 'وَفْر على الجوال' },
+      { src: 'assets/images/projects/wafr/bill.png', alt: 'إضافة فاتورة من رسالة البنك' },
+      { src: 'assets/images/projects/wafr/rules.png', alt: 'صفحة القواعد الذكية' },
+      { src: 'assets/images/projects/wafr/subs.png', alt: 'صفحة الاشتراكات' },
+      { src: 'assets/images/projects/wafr/report.png', alt: 'تقرير الشهر' }
+    ]
   },
+
   {
     id: 'site-2',
     personal: false,
