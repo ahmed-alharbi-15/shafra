@@ -83,6 +83,8 @@ class Income(Base):
     cat: Mapped[str] = mapped_column(String(20))  # site | app | dash | student
     amount: Mapped[float] = mapped_column(Float)
     month: Mapped[str] = mapped_column(String(7), index=True)  # 2026-11
+    client: Mapped[str] = mapped_column(String(200), default="")
+    paid: Mapped[bool] = mapped_column(Boolean, default=True)  # مدفوعة أو معلّقة
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -119,4 +121,32 @@ class ContactRequest(Base):
     message: Mapped[str] = mapped_column(Text)
     contact: Mapped[str] = mapped_column(String(200), default="")
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(20), default="new")  # new | contacted | negotiating | accepted | rejected | task
+    notes: Mapped[str] = mapped_column(Text, default="")
+    task_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TaskComment(Base):
+    """تعليق على مهمة"""
+
+    __tablename__ = "task_comments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    user_name: Mapped[str] = mapped_column(String(120), default="")
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ActivityLog(Base):
+    """سجل نشاط البوابة: مين سوى إيش ومتى"""
+
+    __tablename__ = "activity_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_name: Mapped[str] = mapped_column(String(120), default="")
+    action: Mapped[str] = mapped_column(String(60))
+    detail: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

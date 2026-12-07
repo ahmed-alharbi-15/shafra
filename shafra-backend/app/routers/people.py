@@ -3,10 +3,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import STAFF, User
-from ..schemas import MeetingsIn, PersonOut, RoleIn, UserOut
+from ..models import STAFF, ActivityLog, User
+from ..schemas import ActivityOut, MeetingsIn, PersonOut, RoleIn, UserOut
 from ..security import require, require_staff
-from ..serializers import person_out, user_out
+from ..serializers import log_activity, person_out, user_out
 
 router = APIRouter(tags=["People & Roles"])
 
@@ -18,6 +18,12 @@ def people(viewer: User = Depends(require_staff), db: Session = Depends(get_db))
     order = {r: i for i, r in enumerate(STAFF)}
     users = sorted(users, key=lambda u: (order.get(u.role, 9), u.id))
     return [person_out(db, u, viewer) for u in users]
+
+
+@router.get("/api/activity", response_model=list[ActivityOut])
+def activity(limit: int = 100, _: User = Depends(require("viewAccounts")), db: Session = Depends(get_db)):
+    """آخر نشاط في البوابة (Owner والأدمن)"""
+    return db.scalars(select(ActivityLog).order_by(ActivityLog.id.desc()).limit(max(1, min(limit, 300)))).all()
 
 
 @router.get("/api/users", response_model=list[UserOut])
@@ -33,6 +39,7 @@ def set_role(user_id: int, data: RoleIn, viewer: User = Depends(require("manageR
         raise HTTPException(status_code=404, detail="الحساب غير موجود.")
     if user.role == "owner":
         raise HTTPException(status_code=400, detail="رتبة Owner ثابتة.")
+    log_activity(db, viewer, "تغيير رتبة", f"{user.name}: {data.role}")
     user.role = data.role
     db.commit()
     db.refresh(user)

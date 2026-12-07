@@ -1,12 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
-from ..models import STAFF, Task, TaskItem, User
-from ..schemas import ItemIn, ItemPatch, TaskCreate, TaskOut, TaskPatch
+from ..config import send_mail
+from ..models import STAFF, Task, TaskComment, TaskItem, User
+from ..schemas import CommentIn, CommentOut, ItemIn, ItemPatch, TaskCreate, TaskOut, TaskPatch
 from ..security import can, require, require_staff
-from ..serializers import refresh_completion, task_out
+from ..serializers import log_activity, refresh_completion, task_out
 
 router = APIRouter(prefix="/api/tasks", tags=["Tasks"])
 
@@ -36,6 +37,17 @@ def _visible(task: Task, user: User) -> bool:
     return can("viewAllTasks", user) or task.assignee_id is None or user.id in (task.assignee_id, task.assignee2_id)
 
 
+def _notify_assigned(db: Session, background: BackgroundTasks, task: Task, user_ids: list, by: User) -> None:
+    """إيميل للمسؤول الجديد عن المهمة (لو الإيميل مضبوط في السيرفر)"""
+    for uid in {i for i in user_ids if i}:
+        u = db.get(User, uid)
+        if u and u.id != by.id and u.email:
+            background.add_task(
+                send_mail, u.email, f"مهمة جديدة لك: {task.title}",
+                f"أسندها لك {by.name}.\nالمشروع: {task.project}\nالموعد: {task.due or '—'}\n\nافتح بوابة الفريق لتفاصيل المهمة.",
+            )
+
+
 @router.get("", response_model=list[TaskOut])
 def list_tasks(user: User = Depends(require_staff), db: Session = Depends(get_db)):
     """owner/admin/moderator: الكل — الموظف: مهامه + المفتوحة"""
@@ -46,7 +58,7 @@ def list_tasks(user: User = Depends(require_staff), db: Session = Depends(get_db
 
 
 @router.post("", response_model=TaskOut, status_code=201)
-def create_task(data: TaskCreate, _: User = Depends(require("createTask")), db: Session = Depends(get_db)):
+def create_task(data: TaskCreate, background: BackgroundTasks, user: User = Depends(require("createTask")), db: Session = Depends(get_db)):
     _check_assignee(data.assignee, db)
     _check_assignee(data.assignee2, db)
     if data.assignee2 is not None and data.assignee2 == data.assignee:
@@ -65,13 +77,16 @@ def create_task(data: TaskCreate, _: User = Depends(require("createTask")), db: 
             task.items.append(TaskItem(text=text[:300], done=False if isinstance(it, str) else it.done))
     refresh_completion(task)
     db.add(task)
+    log_activity(db, user, "مهمة جديدة", task.title)
     db.commit()
+    _notify_assigned(db, background, task, [task.assignee_id, task.assignee2_id], user)
     return task_out(_load(task.id, db))
 
 
 @router.patch("/{task_id}", response_model=TaskOut)
-def patch_task(task_id: int, data: TaskPatch, _: User = Depends(require("assignTask")), db: Session = Depends(get_db)):
+def patch_task(task_id: int, data: TaskPatch, background: BackgroundTasks, user: User = Depends(require("assignTask")), db: Session = Depends(get_db)):
     task = _load(task_id, db)
+    before = {task.assignee_id, task.assignee2_id}
     values = data.model_dump(exclude_unset=True)
     if "assignee" in values:
         _check_assignee(values["assignee"], db)
@@ -86,13 +101,17 @@ def patch_task(task_id: int, data: TaskPatch, _: User = Depends(require("assignT
     for field, value in values.items():
         if value is not None:
             setattr(task, field, value)
+    log_activity(db, user, "تعديل مهمة", task.title)
     db.commit()
+    _notify_assigned(db, background, task, [i for i in (task.assignee_id, task.assignee2_id) if i not in before], user)
     return task_out(_load(task_id, db))
 
 
 @router.delete("/{task_id}", status_code=204)
-def delete_task(task_id: int, _: User = Depends(require("deleteTask")), db: Session = Depends(get_db)):
-    db.delete(_load(task_id, db))
+def delete_task(task_id: int, user: User = Depends(require("deleteTask")), db: Session = Depends(get_db)):
+    task = _load(task_id, db)
+    log_activity(db, user, "حذف مهمة", task.title)
+    db.delete(task)
     db.commit()
 
 
@@ -106,6 +125,7 @@ def complete_task(task_id: int, user: User = Depends(require_staff), db: Session
     for it in task.items:
         it.done = True
     refresh_completion(task)
+    log_activity(db, user, "إنجاز مهمة", task.title)
     db.commit()
     return task_out(_load(task_id, db))
 
@@ -147,3 +167,34 @@ def delete_item(task_id: int, index: int, user: User = Depends(require_staff), d
     refresh_completion(task)
     db.commit()
     return task_out(_load(task_id, db))
+
+
+@router.get("/{task_id}/comments", response_model=list[CommentOut])
+def list_comments(task_id: int, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    task = _load(task_id, db)
+    if not _visible(task, user):
+        raise HTTPException(status_code=403, detail="هذي المهمة مو لك.")
+    return db.scalars(select(TaskComment).where(TaskComment.task_id == task_id).order_by(TaskComment.id)).all()
+
+
+@router.post("/{task_id}/comments", response_model=CommentOut, status_code=201)
+def add_comment(task_id: int, data: CommentIn, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    task = _load(task_id, db)
+    if not _visible(task, user):
+        raise HTTPException(status_code=403, detail="هذي المهمة مو لك.")
+    c = TaskComment(task_id=task_id, user_id=user.id, user_name=user.name, text=data.text.strip())
+    db.add(c)
+    db.commit()
+    db.refresh(c)
+    return c
+
+
+@router.delete("/{task_id}/comments/{comment_id}", status_code=204)
+def delete_comment(task_id: int, comment_id: int, user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    c = db.get(TaskComment, comment_id)
+    if not c or c.task_id != task_id:
+        raise HTTPException(status_code=404, detail="التعليق غير موجود.")
+    if c.user_id != user.id and not can("assignTask", user):
+        raise HTTPException(status_code=403, detail="تحذف تعليقك بس.")
+    db.delete(c)
+    db.commit()

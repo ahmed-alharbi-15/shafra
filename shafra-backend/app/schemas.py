@@ -183,6 +183,17 @@ class IncomeIn(BaseModel):
     cat: Category
     amount: float = Field(gt=0)
     month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", examples=["2026-11"])
+    client: str = Field(default="", max_length=200)
+    paid: bool = True
+
+
+class IncomeUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    cat: Category | None = None
+    amount: float | None = Field(default=None, gt=0)
+    month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    client: str | None = Field(default=None, max_length=200)
+    paid: bool | None = None
 
 
 class IncomeOut(BaseModel):
@@ -193,6 +204,8 @@ class IncomeOut(BaseModel):
     cat: str
     amount: float
     month: str
+    client: str = ""
+    paid: bool = True
     created_at: datetime
 
 
@@ -243,3 +256,28 @@ class WorkOut(WorkBase):
 class WorksListOut(BaseModel):
     items: list[WorkOut]
     counts: dict[str, int]
+
+
+# ---------- Comments / Activity ----------
+class CommentIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class CommentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int | None
+    user_name: str
+    text: str
+    created_at: datetime
+
+
+class ActivityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_name: str
+    action: str
+    detail: str
+    created_at: datetime

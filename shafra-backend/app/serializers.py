@@ -3,7 +3,7 @@ from datetime import date
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from .models import Task, User
+from .models import ActivityLog, Task, User
 from .schemas import HistoryRow, ItemOut, Meetings, PersonOut, TaskOut, UserOut
 from .security import can
 
@@ -68,3 +68,8 @@ def person_out(db: Session, user: User, viewer: User) -> PersonOut:
     ).all()
     history = [HistoryRow(title=t.title, project=t.project, due=t.due, done=t.completed_at) for t in done]
     return PersonOut(**user_out(user, viewer).model_dump(), history=history)
+
+
+def log_activity(db: Session, user: User | None, action: str, detail: str = "") -> None:
+    """يسجل نشاط (يتحفظ مع commit العملية نفسها)"""
+    db.add(ActivityLog(user_name=(user.name if user else "") or "", action=action[:60], detail=(detail or "")[:300]))

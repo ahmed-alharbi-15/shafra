@@ -17,6 +17,8 @@
 <script>try{if(sessionStorage.getItem('shafra_loaded'))document.documentElement.classList.add('no-loading');}catch(e){}</script>
 <link rel="stylesheet" href="css/transition.css">
 <link rel="stylesheet" href="css/loading.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0D0F12">
 </head>
 <body>
 <div id="site-transition-bar" aria-hidden="true"></div>
@@ -202,7 +204,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   const esc = D.esc;
   const isOwner = Auth.can('assignTask', ME);
   function visibleTasks() { return Auth.can('viewAllTasks', ME) ? D.tasks : D.tasks.filter((t) => !t.assignee || D.assigneesOf(t).includes(ME.id)); }
-  const state = { status: 'all', assignee: null, open: {}, drafts: {} };
+  const state = { status: 'all', assignee: null, open: {}, drafts: {}, cm: {} };
 
   const pillStyle = (on) => on
     ? 'display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 99px; font-size: 14px; font-weight: 600; border: 1px solid var(--accent); background: var(--accent); color: #0D0F12; cursor: pointer'
@@ -288,6 +290,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       if (Auth.can('deleteTask', ME)) {
         controlsHtml += '<div style="border-top:1px solid #22262D;padding:10px 22px;display:flex;justify-content:flex-end"><button type="button" data-delete-task="' + t.id + '" style="min-height:40px;padding:0 16px;border-radius:10px;border:1px solid #6B2D2D;background:transparent;color:#FFB4B4;font-family:inherit;font-size:14px;cursor:pointer">حذف المهمة</button></div>';
       }
+      controlsHtml += '<div style="border-top:1px solid #22262D;padding:10px 22px;display:flex;flex-direction:column;gap:10px"><button type="button" data-comments="' + t.id + '" aria-expanded="' + (state.cm && state.cm[t.id] ? 'true' : 'false') + '" style="align-self:flex-start;min-height:38px;padding:0 14px;border-radius:10px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-family:inherit;font-size:14px;cursor:pointer">التعليقات</button><div id="cm-' + t.id + '" style="display:' + (state.cm && state.cm[t.id] ? 'flex' : 'none') + ';flex-direction:column;gap:8px"></div></div>';
       const open = !!state.open[t.id];
       const itemsHtml = t.items.map(function (it, idx) {
         const textStyle = it.done ? 'font-size:15px;color:#6E7681;text-decoration:line-through' : 'font-size:15px;color:#E4E7EB';
@@ -328,6 +331,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     renderClearAssignee();
     renderStatusFilters();
     renderTasks();
+    if (state.cm) Object.keys(state.cm).forEach(function (id) { if (state.cm[id] && document.getElementById('cm-' + id)) loadComments(id); });
   }
 
   document.addEventListener('click', function (e) {
@@ -638,6 +642,39 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   });
 
   // ---- المشرف وأعلى يحددون المسؤولين (واحد أو اثنين) ----
+  // ---- تعليقات المهمة ----
+  function renderComments(taskId, list) {
+    const box = document.getElementById('cm-' + taskId);
+    if (!box) return;
+    const rows = (list || []).map(function (c) {
+      const mine = String(c.user_id) === String(ME.id);
+      return '<div style="padding:8px 12px;background:#101317;border:1px solid #22262D;border-radius:10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;gap:8px;align-items:center;font-size:12px;color:#9AA1AC"><strong style="color:#D7DBE1;font-size:13px">' + esc(c.user_name || '') + '</strong><span>' + esc(new Date(c.created_at + (/[zZ]|[+-]\d\d:?\d\d$/.test(c.created_at) ? '' : 'Z')).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })) + '</span>' + ((mine || isOwner) ? '<button type="button" data-cm-del="' + c.id + '" data-task="' + taskId + '" style="margin-inline-start:auto;border:0;background:transparent;color:#FF8A8A;font-family:inherit;font-size:12px;cursor:pointer">حذف</button>' : '') + '</div><span style="font-size:14px;line-height:1.8;white-space:pre-wrap">' + esc(c.text) + '</span></div>';
+    }).join('') || '<span style="font-size:13px;color:#9AA1AC">ما فيه تعليقات للحين.</span>';
+    box.innerHTML = rows + '<form data-cm-form="' + taskId + '" style="display:flex;gap:8px"><input type="text" maxlength="2000" placeholder="اكتب تعليق…" aria-label="تعليق جديد" style="flex:1;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:14px"><button type="submit" style="min-height:40px;padding:0 16px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer">إرسال</button></form>';
+  }
+  function loadComments(taskId) { return D.comments(taskId).then(function (l) { renderComments(taskId, l || []); }); }
+  document.addEventListener('click', function (e) {
+    const tb = e.target.closest('[data-comments]');
+    if (tb) {
+      const id = tb.getAttribute('data-comments'), box = document.getElementById('cm-' + id);
+      if (!box) return;
+      const show = box.style.display === 'none';
+      state.cm[id] = show; box.style.display = show ? 'flex' : 'none'; tb.setAttribute('aria-expanded', String(show));
+      if (show) loadComments(id);
+      return;
+    }
+    const db = e.target.closest('[data-cm-del]');
+    if (db && confirm('تحذف التعليق؟')) D.deleteComment(db.getAttribute('data-task'), db.getAttribute('data-cm-del')).then(function () { loadComments(db.getAttribute('data-task')); });
+  });
+  document.addEventListener('submit', function (e) {
+    const f = e.target.closest('[data-cm-form]');
+    if (!f) return;
+    e.preventDefault();
+    const id = f.getAttribute('data-cm-form'), inp = f.querySelector('input'), text = inp.value.trim();
+    if (!text) return;
+    inp.disabled = true;
+    D.addComment(id, text).then(function () { return loadComments(id); });
+  });
   document.addEventListener('change', function (e) {
     const sel = e.target.closest('select[data-assign]');
     if (!sel || !isOwner) return;

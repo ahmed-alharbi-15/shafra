@@ -59,7 +59,7 @@ const PortalData = {
       items: (t.items || []).map((i) => ({ text: i.text, done: !!i.done }))
     };
   },
-  _money(e) { return { id: e.id, name: e.name, cat: e.cat, amount: Number(e.amount), month: e.month }; },
+  _money(e) { return { id: e.id, name: e.name, cat: e.cat, amount: Number(e.amount), month: e.month, client: e.client || '', paid: e.paid !== false }; },
   _replaceTask(raw) {
     const t = this._task(raw);
     const i = this.tasks.findIndex((x) => x.id === t.id);
@@ -145,10 +145,20 @@ const PortalData = {
   setItemDone(taskId, index, done) {
     return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId + '/items/' + index, { method: 'PATCH', body: { done } })));
   },
+  comments(taskId) { return this.run(async () => Auth.request('/api/tasks/' + taskId + '/comments')); },
+  addComment(taskId, text) { return this.run(async () => Auth.request('/api/tasks/' + taskId + '/comments', { method: 'POST', body: { text } })); },
+  deleteComment(taskId, id) { return this.run(async () => { await Auth.request('/api/tasks/' + taskId + '/comments/' + id, { method: 'DELETE' }); return true; }); },
   addMoney(entry) {
     return this.run(async () => {
       const e = this._money(await Auth.request('/api/income', { method: 'POST', body: entry }));
       this.moneyEntries.push(e);
+      return e;
+    });
+  },
+  updateMoney(id, patch) {
+    return this.run(async () => {
+      const e = this._money(await Auth.request('/api/income/' + id, { method: 'PATCH', body: patch }));
+      this.moneyEntries = this.moneyEntries.map((x) => (x.id === id ? e : x));
       return e;
     });
   },

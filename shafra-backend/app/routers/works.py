@@ -6,6 +6,7 @@ from ..database import get_db
 from ..models import User, Work
 from ..schemas import Category, WorkCreate, WorkOut, WorksListOut, WorkUpdate
 from ..security import require
+from ..serializers import log_activity
 
 require_admin = require("viewAccounts")  # Owner و أدمن
 
@@ -48,18 +49,19 @@ def get_work(slug: str, db: Session = Depends(get_db)):
 
 
 @router.post("", response_model=WorkOut, status_code=201)
-def create_work(data: WorkCreate, _: User = Depends(require_admin), db: Session = Depends(get_db)):
+def create_work(data: WorkCreate, user: User = Depends(require_admin), db: Session = Depends(get_db)):
     if db.scalar(select(Work.id).where(Work.slug == data.slug)):
         raise HTTPException(status_code=400, detail="الـ slug مستخدم لعمل ثاني")
     work = Work(**data.model_dump())
     db.add(work)
+    log_activity(db, user, "إضافة عمل", data.title)
     db.commit()
     db.refresh(work)
     return work
 
 
 @router.patch("/{work_id}", response_model=WorkOut)
-def update_work(work_id: int, data: WorkUpdate, _: User = Depends(require_admin), db: Session = Depends(get_db)):
+def update_work(work_id: int, data: WorkUpdate, user: User = Depends(require_admin), db: Session = Depends(get_db)):
     work = db.get(Work, work_id)
     if not work:
         raise HTTPException(status_code=404, detail="العمل غير موجود")
@@ -68,15 +70,18 @@ def update_work(work_id: int, data: WorkUpdate, _: User = Depends(require_admin)
         raise HTTPException(status_code=400, detail="الـ slug مستخدم لعمل ثاني")
     for field, value in values.items():
         setattr(work, field, value)
+    if set(values) - {"sort_order"}:
+        log_activity(db, user, "تعديل عمل", work.title)
     db.commit()
     db.refresh(work)
     return work
 
 
 @router.delete("/{work_id}", status_code=204)
-def delete_work(work_id: int, _: User = Depends(require_admin), db: Session = Depends(get_db)):
+def delete_work(work_id: int, user: User = Depends(require_admin), db: Session = Depends(get_db)):
     work = db.get(Work, work_id)
     if not work:
         raise HTTPException(status_code=404, detail="العمل غير موجود")
+    log_activity(db, user, "حذف عمل", work.title)
     db.delete(work)
     db.commit()

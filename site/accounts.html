@@ -17,6 +17,8 @@
 <script>try{if(sessionStorage.getItem('shafra_loaded'))document.documentElement.classList.add('no-loading');}catch(e){}</script>
 <link rel="stylesheet" href="css/transition.css">
 <link rel="stylesheet" href="css/loading.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0D0F12">
 </head>
 <body>
 <div id="site-transition-bar" aria-hidden="true"></div>
@@ -94,6 +96,18 @@
   <!-- CONTENT -->
   <main data-portal-main style="flex: 999 1 560px; min-width: 0; padding: 32px clamp(16px, 3vw, 40px) 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
     <div class="view-in" style="display: flex; flex-direction: column; gap: 28px">
+      <section id="overview" aria-labelledby="overview-h" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> اليوم</p>
+          <h2 id="overview-h" style="margin: 0; font-size: 22px; font-weight: 700">نظرة عامة</h2>
+        </div>
+        <div id="ov-tiles" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px"></div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px">
+          <div style="background: #15181D; border: 1px solid #262A31; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px"><span style="font-size: 14px; font-weight: 600">آخر الطلبات الجديدة</span><div id="ov-reqs" style="display: flex; flex-direction: column; gap: 8px"></div><a href="#requests-admin" style="font-size: 13px; color: var(--accent); text-decoration: none">كل الطلبات ←</a></div>
+          <div style="background: #15181D; border: 1px solid #262A31; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px"><span style="font-size: 14px; font-weight: 600">مهام متأخرة</span><div id="ov-late" style="display: flex; flex-direction: column; gap: 8px"></div><a href="team.html" style="font-size: 13px; color: var(--accent); text-decoration: none">كل المهام ←</a></div>
+        </div>
+      </section>
+
       <div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px">
         <div style="display: flex; flex-direction: column; gap: 6px">
           <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> الدخل</p>
@@ -103,7 +117,7 @@
       </div>
 
       <form id="money-form" class="pulse-border" style="padding: 22px; background: #15181D; border: 1px solid #262A31; border-radius: 16px; display: flex; flex-direction: column; gap: 16px">
-        <h2 style="margin: 0; font-size: 18px; font-weight: 600">إضافة دفعة جديدة</h2>
+        <h2 id="f-heading" style="margin: 0; font-size: 18px; font-weight: 600">إضافة دفعة جديدة</h2>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end">
           <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">اسم المشروع
             <input id="f-name" type="text" placeholder="مثلاً: موقع مطعم" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px">
@@ -122,12 +136,30 @@
           <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">الشهر
             <select id="f-month" style="min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit"></select>
           </label>
-          <button type="submit" style="min-height: 44px; padding: 0 20px; border-radius: 10px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 15px">إضافة</button>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">اسم العميل (اختياري)
+            <input id="f-client" type="text" maxlength="200" placeholder="مثلاً: مطعم الشرق" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">الحالة
+            <select id="f-paid" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit"><option value="1">مدفوعة</option><option value="0">معلّقة</option></select>
+          </label>
+          <div style="display: flex; gap: 8px; align-items: end">
+            <button type="submit" id="f-submit" style="flex: 1; min-height: 44px; padding: 0 20px; border-radius: 10px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 15px">إضافة</button>
+            <button type="button" id="f-cancel" style="display: none; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 14px; font-family: inherit; cursor: pointer">إلغاء</button>
+          </div>
         </div>
         <p id="f-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px">اكتب اسم المشروع ومبلغ أكبر من صفر.</p>
       </form>
 
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #D7DBE1">ملخص الشهر</h2>
+        <button type="button" id="export-csv" style="min-height: 38px; padding: 0 16px; border-radius: 10px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 13.5px; font-family: inherit; cursor: pointer">تصدير الدخل CSV</button>
+      </div>
       <div id="cat-totals" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px"></div>
+
+      <div id="income-chart" style="background: #15181D; border: 1px solid #262A31; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <span style="font-size: 14px; font-weight: 600">الدخل حسب الشهر</span>
+        <div id="chart-bars" style="display: flex; align-items: flex-end; gap: 10px; height: 150px"></div>
+      </div>
 
       <div style="background: #15181D; border: 1px solid #262A31; border-radius: 16px; overflow: hidden">
         <div class="table-scroll" style="overflow-x: auto">
@@ -135,9 +167,11 @@
             <thead>
               <tr style="color: #9AA1AC; font-size: 13px; text-align: right">
                 <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">المشروع</th>
+                <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">العميل</th>
                 <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">القسم</th>
                 <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">المبلغ</th>
-                <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31; width: 60px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">حذف</span></th>
+                <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">الحالة</th>
+                <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31; width: 110px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">حذف</span></th>
               </tr>
             </thead>
             <tbody id="money-rows"></tbody>
@@ -236,6 +270,13 @@
         <div id="req-detail" class="rq-detail"></div>
       </div>
     </section>
+    <section id="activity-admin" aria-labelledby="activity-h" style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> مين سوى إيش</p>
+        <h2 id="activity-h" style="margin: 0; font-size: 19px; font-weight: 700">سجل النشاط</h2>
+      </div>
+      <div id="activity-list" style="display: flex; flex-direction: column; background: #15181D; border: 1px solid #262A31; border-radius: 14px; overflow: hidden"></div>
+    </section>
     </div>
   </main>
 
@@ -302,10 +343,15 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
   function renderTable() {
     const monthEntries = D.moneyEntries.filter((e) => e.month === state.month);
     document.getElementById('money-rows').innerHTML = monthEntries.map(function (e) {
-      return '<tr class="view-in"><td style="padding:12px 20px;border-bottom:1px solid #1E2228">' + D.esc(e.name) + '</td>' +
-        '<td style="padding:12px 20px;border-bottom:1px solid #1E2228"><span style="font-size:13px;padding:3px 10px;border-radius:99px;background:#1E2228;color:#C9CED6">' + D.catLabels[e.cat] + '</span></td>' +
-        '<td class="mono" style="padding:12px 20px;border-bottom:1px solid #1E2228">' + D.fmt(e.amount) + ' <span style="font-size:13px;color:#9AA1AC">ر.س</span></td>' +
-        '<td style="padding:6px 12px;border-bottom:1px solid #1E2228"><button type="button" class="ghost" data-remove="' + e.id + '" aria-label="حذف الدفعة" style="width:40px;height:40px;border-radius:9px;border:1px solid #333943;background:transparent;color:#9AA1AC;display:inline-flex;align-items:center;justify-content:center">' +
+      const td = 'padding:12px 20px;border-bottom:1px solid #1E2228';
+      const ghost = 'width:38px;height:38px;border-radius:9px;border:1px solid #333943;background:transparent;color:#9AA1AC;display:inline-flex;align-items:center;justify-content:center;cursor:pointer';
+      return '<tr class="view-in"><td style="' + td + '">' + D.esc(e.name) + '</td>' +
+        '<td style="' + td + ';color:#B4BAC4;font-size:14px">' + (e.client ? D.esc(e.client) : '—') + '</td>' +
+        '<td style="' + td + '"><span style="font-size:13px;padding:3px 10px;border-radius:99px;background:#1E2228;color:#C9CED6">' + D.catLabels[e.cat] + '</span></td>' +
+        '<td class="mono" style="' + td + '">' + D.fmt(e.amount) + ' <span style="font-size:13px;color:#9AA1AC">ر.س</span></td>' +
+        '<td style="' + td + '"><button type="button" data-paid="' + e.id + '" title="اضغط لتغيير الحالة" style="font-size:12.5px;padding:4px 12px;border-radius:99px;border:0;cursor:pointer;font-family:inherit;' + (e.paid ? 'background:rgba(184,243,74,.14);color:var(--accent)' : 'background:#3A2E14;color:#FFB547') + '">' + (e.paid ? 'مدفوعة' : 'معلّقة') + '</button></td>' +
+        '<td style="padding:6px 12px;border-bottom:1px solid #1E2228;white-space:nowrap"><button type="button" data-edit="' + e.id + '" aria-label="تعديل الدفعة" style="' + ghost + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4zM13 7l4 4"></path></svg></button> ' +
+        '<button type="button" class="ghost" data-remove="' + e.id + '" aria-label="حذف الدفعة" style="' + ghost + '">' +
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button></td></tr>';
     }).join('');
     document.getElementById('money-empty').style.display = monthEntries.length ? 'none' : '';
@@ -315,7 +361,32 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
     document.getElementById('all-total').textContent = D.fmt(D.moneyEntries.reduce((n, e) => n + e.amount, 0));
   }
 
-  function renderAll() { renderMonthPills(); renderCatTotals(); renderTable(); }
+  function renderChart() {
+    const months = D.monthDefs.slice().sort((x, y) => (x.id < y.id ? -1 : 1)).slice(-8);
+    const vals = months.map((m) => D.moneyEntries.filter((e) => e.month === m.id).reduce((n, e) => n + e.amount, 0));
+    const max = Math.max.apply(null, vals.concat([1]));
+    document.getElementById('chart-bars').innerHTML = months.map(function (m, i) {
+      const h = Math.max(3, Math.round((vals[i] / max) * 110));
+      const on = m.id === state.month;
+      return '<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%">' +
+        '<span class="mono" style="font-size:11px;color:#9AA1AC">' + (vals[i] ? D.fmt(vals[i]) : '') + '</span>' +
+        '<span style="width:100%;max-width:44px;height:' + h + 'px;border-radius:8px 8px 3px 3px;background:' + (on ? 'var(--accent)' : '#2C333D') + '"></span>' +
+        '<span style="font-size:11px;color:#9AA1AC;white-space:nowrap">' + D.esc(m.label.split(' ')[0]) + '</span></div>';
+    }).join('');
+  }
+
+  function exportCsv() {
+    const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = [['الشهر', 'المشروع', 'العميل', 'القسم', 'المبلغ', 'الحالة']].concat(D.moneyEntries.slice().sort((a, b) => (a.month < b.month ? -1 : 1)).map((e) => [e.month, e.name, e.client, D.catLabels[e.cat] || e.cat, e.amount, e.paid ? 'مدفوعة' : 'معلّقة']));
+    const blob = new Blob(['\ufeff' + rows.map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'shafra-income.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  document.getElementById('export-csv').addEventListener('click', exportCsv);
+
+  function renderAll() { renderMonthPills(); renderCatTotals(); renderChart(); renderTable(); }
 
   document.getElementById('month-pills').addEventListener('click', function (e) {
     const btn = e.target.closest('[data-month]');
@@ -325,7 +396,42 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
     renderAll();
   });
 
+  let editId = null;
+  const fSubmit = document.getElementById('f-submit'), fCancel = document.getElementById('f-cancel');
+  function resetMoneyForm() {
+    editId = null;
+    ['f-name', 'f-amount', 'f-client'].forEach((id) => { document.getElementById(id).value = ''; });
+    document.getElementById('f-paid').value = '1';
+    document.getElementById('f-heading').textContent = 'إضافة دفعة جديدة';
+    fSubmit.textContent = 'إضافة'; fCancel.style.display = 'none';
+    document.getElementById('f-err').style.display = 'none';
+  }
+  fCancel.addEventListener('click', resetMoneyForm);
   document.getElementById('money-rows').addEventListener('click', function (e) {
+    const pb = e.target.closest('[data-paid]');
+    if (pb) {
+      const id = Number(pb.getAttribute('data-paid')), en = D.moneyEntries.find((x) => x.id === id);
+      if (!en) return;
+      pb.disabled = true;
+      D.updateMoney(id, { paid: !en.paid }).then(renderAll);
+      return;
+    }
+    const eb = e.target.closest('[data-edit]');
+    if (eb) {
+      const en = D.moneyEntries.find((x) => x.id === Number(eb.getAttribute('data-edit')));
+      if (!en) return;
+      editId = en.id;
+      document.getElementById('f-name').value = en.name;
+      document.getElementById('f-cat').value = en.cat;
+      document.getElementById('f-amount').value = String(en.amount);
+      document.getElementById('f-client').value = en.client || '';
+      document.getElementById('f-paid').value = en.paid ? '1' : '0';
+      monthSelect.value = en.month;
+      document.getElementById('f-heading').textContent = 'تعديل دفعة';
+      fSubmit.textContent = 'حفظ التعديل'; fCancel.style.display = '';
+      document.getElementById('money-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     const btn = e.target.closest('[data-remove]');
     if (!btn) return;
     const id = Number(btn.getAttribute('data-remove'));
@@ -347,11 +453,12 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
     err.style.display = 'none';
     const submitBtn = e.target.querySelector('button[type=submit]');
     if (submitBtn) submitBtn.disabled = true;
-    D.addMoney({ name, cat, amount, month }).then(function (entry) {
+    const client = document.getElementById('f-client').value.trim(), paid = document.getElementById('f-paid').value === '1';
+    const job = editId ? D.updateMoney(editId, { name, cat, amount, month, client, paid }) : D.addMoney({ name, cat, amount, month, client, paid });
+    job.then(function (entry) {
       if (submitBtn) submitBtn.disabled = false;
       if (!entry) return;
-      document.getElementById('f-name').value = '';
-      document.getElementById('f-amount').value = '';
+      resetMoneyForm();
       document.getElementById('count-money').textContent = String(D.moneyEntries.length);
       state.month = month;
       monthSelect.innerHTML = D.monthDefs.map((m) => '<option value="' + m.id + '">' + m.label + '</option>').join('');
@@ -385,6 +492,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
           '<span style="font-size: 12px; color: #9AA1AC">' + (w.cats || []).map(function (c) { return esc(CAT[c] || c); }).join(' · ') + '</span></div>' +
           '<span style="font-size: 11.5px; padding: 3px 9px; border-radius: 99px; ' + (w.is_published ? 'background: rgba(184,243,74,.14); color: var(--accent)' : 'background: #1E2228; color: #9AA1AC') + '">' + (w.is_published ? 'منشور' : 'مخفي') + '</span>' +
           '<button type="button" data-toggle="' + w.id + '" data-pub="' + (w.is_published ? '1' : '0') + '" style="' + btn + '">' + (w.is_published ? 'إخفاء' : 'نشر') + '</button>' +
+          '<span style="display:inline-flex;gap:4px"><button type="button" data-move="up" data-id="' + w.id + '" aria-label="فوق" style="' + btn + ';padding:0 9px">▲</button><button type="button" data-move="down" data-id="' + w.id + '" aria-label="تحت" style="' + btn + ';padding:0 9px">▼</button></span>' +
           '<button type="button" data-edit="' + w.id + '" style="' + btn + '">تعديل</button>' +
           '<button type="button" data-del="' + w.id + '" style="' + btn + '; color: #FF8A8A; border-color: #4A2A2A">حذف</button></div>';
       }).join('');
@@ -412,6 +520,13 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
     load();
     list.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.move) {
+        var i = cache.findIndex(function (x) { return String(x.id) === t.dataset.id; }), j = t.dataset.move === 'up' ? i - 1 : i + 1;
+        if (i < 0 || j < 0 || j >= cache.length) return;
+        var arr = cache.slice(); var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        Promise.all(arr.map(function (x, k) { return x.sort_order === k ? null : Auth.request('/api/works/' + x.id, { method: 'PATCH', body: { sort_order: k } }); }).filter(Boolean)).then(load).catch(function (x) { showErr(x.message); });
+        return;
+      }
       if (t.dataset.edit) {
         var w = cache.filter(function (x) { return String(x.id) === t.dataset.edit; })[0]; if (w) startEdit(w);
       } else if (t.dataset.toggle) {
@@ -456,6 +571,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
     };
     var list = document.getElementById('req-list'), detail = document.getElementById('req-detail');
     var stats = document.getElementById('req-stats'), filters = document.getElementById('req-filters'), q = document.getElementById('req-q');
+    var STATUS = { new: ['جديد', '#B8F34A'], contacted: ['تم التواصل', '#7CC4FF'], negotiating: ['قيد التفاوض', '#FFB547'], accepted: ['تم الاتفاق', '#6FE3A8'], rejected: ['مرفوض', '#FF8A8A'], task: ['تحوّل لمهمة', '#C79BFF'] };
     var all = [], filter = 'all', sel = null, loaded = false;
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function ago(iso) {
@@ -494,7 +610,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
       if (!find(sel) || items.indexOf(find(sel)) === -1) sel = items.length ? items[0].id : null;
       list.innerHTML = items.length ? items.map(function (r) {
         var t = TYPE[r.kind] || [r.kind, '#B4BAC4'];
-        return '<button type="button" class="rq-row' + (r.id === sel ? ' sel' : '') + '" data-id="' + r.id + '"><span class="rq-av" style="background:' + t[1] + '22;color:' + t[1] + '">' + esc((r.name || '?').trim().charAt(0)) + '</span><div class="rq-rb"><div class="rq-rt"><strong>' + (r.is_read ? '' : '<span class="rq-dot"></span>') + esc(r.name) + '</strong><time>' + ago(r.created_at) + '</time></div><p class="rq-snip">' + esc((r.message || '').replace(/\s+/g, ' ')) + '</p><span class="rq-tag" style="background:' + t[1] + '1f;color:' + t[1] + '">' + esc(t[0]) + '</span></div></button>';
+        return '<button type="button" class="rq-row' + (r.id === sel ? ' sel' : '') + '" data-id="' + r.id + '"><span class="rq-av" style="background:' + t[1] + '22;color:' + t[1] + '">' + esc((r.name || '?').trim().charAt(0)) + '</span><div class="rq-rb"><div class="rq-rt"><strong>' + (r.is_read ? '' : '<span class="rq-dot"></span>') + esc(r.name) + '</strong><time>' + ago(r.created_at) + '</time></div><p class="rq-snip">' + esc((r.message || '').replace(/\s+/g, ' ')) + '</p><span class="rq-tag" style="background:' + t[1] + '1f;color:' + t[1] + '">' + esc(t[0]) + '</span>' + ((r.status && r.status !== 'new') ? ' <span class="rq-tag" style="background:' + (STATUS[r.status] || STATUS.new)[1] + '1f;color:' + (STATUS[r.status] || STATUS.new)[1] + '">' + esc((STATUS[r.status] || STATUS.new)[0]) + '</span>' : '') + '</div></button>';
       }).join('') : '<div class="rq-empty">' + (!loaded ? 'جاري التحميل…' : all.length ? 'ما فيه طلبات تطابق التصفية.' : 'ما وصلنا أي طلب للحين.') + '</div>';
       var r = find(sel);
       if (!r) { detail.innerHTML = '<div class="rq-empty">' + (all.length ? 'اختر طلب من القائمة' : 'لما يوصلنا طلب يظهر هنا.') + '</div>'; return; }
@@ -502,6 +618,10 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
       detail.innerHTML = '<div class="rq-dh"><span class="rq-av" style="background:' + t[1] + '22;color:' + t[1] + '">' + esc((r.name || '?').trim().charAt(0)) + '</span><div><h3>' + esc(r.name) + '</h3><div class="rq-meta"><span class="rq-tag" style="background:' + t[1] + '1f;color:' + t[1] + '">' + esc(t[0]) + '</span>' + (r.is_read ? '' : '<span class="rq-tag" style="background:var(--accent);color:#0D0F12;font-weight:700">جديد</span>') + '<time dir="ltr" style="unicode-bidi:isolate">' + full(r.created_at) + '</time></div></div></div>' +
         '<p class="rq-msg">' + esc(r.message) + '</p>' +
         '<div class="rq-contact"><span style="color:#9AA1AC;font-size:13px">وسيلة التواصل</span>' + (r.contact ? '<span dir="ltr" class="mono" style="color:var(--accent);font-size:14px">' + esc(r.contact) + '</span>' : '<span style="color:#9AA1AC;font-size:13px">بدون وسيلة تواصل</span>') + '</div>' +
+        '<div class="rq-contact" style="flex-direction:column;align-items:stretch;gap:10px;border-style:solid;border-color:#262A31">' +
+          '<label style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px;color:#9AA1AC">حالة الطلب<select data-status="' + r.id + '" style="min-height:38px;padding:0 12px;border-radius:9px;border:1px solid #333943;background:#0F1215;color:#F2F3F5;font-family:inherit;font-size:14px">' + Object.keys(STATUS).filter(function (k) { return k !== 'task' || r.task_id; }).map(function (k) { return '<option value="' + k + '"' + ((r.status || 'new') === k ? ' selected' : '') + '>' + STATUS[k][0] + '</option>'; }).join('') + '</select></label>' +
+          '<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:#9AA1AC">ملاحظات داخلية (ما يشوفها العميل)<textarea id="rq-notes" rows="3" maxlength="4000" placeholder="مثلاً: اتصلت عليه وطلب عرض سعر الأحد" style="padding:10px 12px;border-radius:9px;border:1px solid #333943;background:#0F1215;color:#F2F3F5;font-family:inherit;font-size:14px;line-height:1.8;resize:vertical">' + esc(r.notes || '') + '</textarea></label>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="rq-btn" data-savenotes="' + r.id + '">حفظ الملاحظات</button>' + (r.task_id ? '<span class="rq-btn" style="cursor:default;color:#C79BFF;border-color:#3A2E5A">تحوّل لمهمة في بوابة الفريق</span>' : '<button type="button" class="rq-btn" data-totask="' + r.id + '">حوّله لمهمة</button>') + '</div></div>' +
         '<div class="rq-btns">' + (wa ? '<a class="rq-btn pri" href="' + wa + '" target="_blank" rel="noopener">رد واتساب</a>' : '') + (mail ? '<a class="rq-btn pri" href="' + esc(mail) + '">رد إيميل</a>' : '') + (r.contact ? '<button type="button" class="rq-btn" data-copy="' + esc(r.contact) + '">نسخ</button>' : '') + (r.is_read ? '' : '<button type="button" class="rq-btn" data-read="' + r.id + '">تم الاطلاع</button>') + '<button type="button" class="rq-btn red" data-del="' + r.id + '">حذف</button></div>';
     }
     function load() {
@@ -517,12 +637,76 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
     q.addEventListener('input', render);
     filters.addEventListener('click', function (e) { var b = e.target.closest('button[data-f]'); if (b) { filter = b.dataset.f; render(); } });
     list.addEventListener('click', function (e) { var b = e.target.closest('.rq-row'); if (b) { sel = Number(b.dataset.id); markRead(sel); render(); if (window.innerWidth <= 860) detail.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+    function applyRow(row) { all = all.map(function (x) { return x.id === row.id ? row : x; }); render(); }
+    detail.addEventListener('change', function (e) {
+      var s = e.target.closest('select[data-status]'); if (!s) return;
+      Auth.request('/api/contact/' + s.dataset.status, { method: 'PATCH', body: { status: s.value } }).then(applyRow).catch(function () {});
+    });
     detail.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.savenotes) {
+        var ta = document.getElementById('rq-notes'); t.disabled = true;
+        Auth.request('/api/contact/' + t.dataset.savenotes, { method: 'PATCH', body: { notes: ta ? ta.value : '' } }).then(function (row) { all = all.map(function (x) { return x.id === row.id ? row : x; }); t.disabled = false; t.textContent = 'انحفظت ✓'; }).catch(function () { t.disabled = false; });
+        return;
+      }
+      if (t.dataset.totask) {
+        t.disabled = true;
+        Auth.request('/api/contact/' + t.dataset.totask + '/to-task', { method: 'POST' }).then(applyRow).catch(function (x) { t.disabled = false; alert(x.message); });
+        return;
+      }
       if (t.dataset.copy) { (navigator.clipboard ? navigator.clipboard.writeText(t.dataset.copy) : Promise.reject()).then(function () { t.textContent = 'تم النسخ ✓'; }).catch(function () {}); }
       else if (t.dataset.read) markRead(Number(t.dataset.read));
       else if (t.dataset.del) { if (confirm('تحذف هذا الطلب نهائيًا؟')) Auth.request('/api/contact/' + t.dataset.del, { method: 'DELETE' }).then(load); }
     });
+  });
+})();
+</script>
+<script>
+(function () {
+  var R = typeof Auth.ready === 'function' ? Auth.ready() : Promise.resolve();
+  R.then(function () {
+    var me = Auth.current();
+    var ov = document.getElementById('overview'), act = document.getElementById('activity-admin');
+    if (!me || !Auth.can('viewAccounts', me)) { if (ov) ov.remove(); if (act) act.remove(); return; }
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function ago(iso) {
+      var m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+      if (m < 1) return 'الحين';
+      if (m < 60) return 'قبل ' + m + ' د';
+      var h = Math.round(m / 60); if (h < 24) return 'قبل ' + h + ' س';
+      var d = Math.round(h / 24); return d < 30 ? 'قبل ' + d + ' يوم' : new Date(iso).toLocaleDateString('en-GB');
+    }
+    function tile(label, n, color, sub) {
+      return '<div style="padding:16px 18px;background:#15181D;border:1px solid #262A31;border-radius:14px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:#9AA1AC">' + label + '</span><span class="mono" style="font-size:26px;font-weight:700;color:' + color + '">' + n + '</span>' + (sub ? '<span style="font-size:12px;color:#9AA1AC">' + sub + '</span>' : '') + '</div>';
+    }
+    function row(a, b) { return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + a + '</span><span style="color:#9AA1AC;white-space:nowrap;font-size:12px">' + b + '</span></div>'; }
+    var empty = '<span style="font-size:13px;color:#9AA1AC">ما فيه شي الحين.</span>';
+    var reqP = Auth.request('/api/contact/admin/all').catch(function () { return null; });
+    var PD = (typeof PortalData !== 'undefined') ? PortalData : null;
+    var ready = (PD && PD.ready) ? PD.ready : Promise.resolve();
+    Promise.all([reqP, ready]).then(function (res) {
+      var reqs = res[0], D = PD || {};
+      var fresh = reqs ? reqs.filter(function (r) { return !r.is_read; }) : [];
+      var tasks = (D.tasks || []), late = tasks.filter(function (t) { return D.isOverdue && D.isOverdue(t); });
+      var money = D.moneyEntries || [];
+      var cur = new Date(); var key = cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0');
+      var monthSum = money.filter(function (e) { return e.month === key && e.paid !== false; }).reduce(function (n, e) { return n + e.amount; }, 0);
+      var pending = money.filter(function (e) { return e.paid === false; });
+      var pendSum = pending.reduce(function (n, e) { return n + e.amount; }, 0);
+      document.getElementById('ov-tiles').innerHTML =
+        tile('طلبات جديدة', reqs ? fresh.length : '—', 'var(--accent)', reqs ? 'من ' + reqs.length + ' طلب' : 'السيرفر ما رد') +
+        tile('مهام متأخرة', late.length, late.length ? '#FFB547' : '#F2F3F5', 'من ' + tasks.length + ' مهمة') +
+        tile('دخل هذا الشهر (مدفوع)', (D.fmt ? D.fmt(monthSum) : monthSum) + ' ر.س', '#F2F3F5', '') +
+        tile('دفعات معلّقة', pending.length, pending.length ? '#FFB547' : '#F2F3F5', pending.length ? (D.fmt ? D.fmt(pendSum) : pendSum) + ' ر.س' : '');
+      document.getElementById('ov-reqs').innerHTML = fresh.length ? fresh.slice(0, 4).map(function (r) { return row(esc(r.name) + ' — ' + esc((r.message || '').slice(0, 40)), ago(r.created_at)); }).join('') : empty;
+      document.getElementById('ov-late').innerHTML = late.length ? late.slice(0, 4).map(function (t) { return row(esc(t.title), esc(D.formatDue ? D.formatDue(t.due) : t.due)); }).join('') : empty;
+    });
+    Auth.request('/api/activity?limit=50').then(function (rows) {
+      var el = document.getElementById('activity-list');
+      el.innerHTML = rows.length ? rows.map(function (a) {
+        return '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid #1E2228;font-size:13.5px"><strong style="font-weight:600">' + esc(a.user_name || '—') + '</strong><span style="color:var(--accent)">' + esc(a.action) + '</span><span style="color:#B4BAC4;min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(a.detail) + '</span><span style="margin-inline-start:auto;color:#9AA1AC;font-size:12px">' + ago(a.created_at + (/[zZ]|[+-]\d\d:?\d\d$/.test(a.created_at) ? '' : 'Z')) + '</span></div>';
+      }).join('') : '<div style="padding:24px;text-align:center;color:#9AA1AC;font-size:14px">ما فيه نشاط للحين.</div>';
+    }).catch(function () { document.getElementById('activity-list').innerHTML = '<div style="padding:24px;text-align:center;color:#9AA1AC;font-size:14px">ما قدرنا نجيب السجل الحين.</div>'; });
   });
 })();
 </script>

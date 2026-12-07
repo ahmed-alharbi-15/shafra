@@ -32,7 +32,19 @@ def migrate_schema() -> None:
     cols = {c["name"] for c in inspect(engine).get_columns("users")}
     ts = "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"
     task_cols = {c["name"] for c in inspect(engine).get_columns("tasks")}
+    inc_cols = {c["name"] for c in inspect(engine).get_columns("income")}
+    req_cols = {c["name"] for c in inspect(engine).get_columns("contact_requests")}
     with engine.begin() as conn:
+        if "client" not in inc_cols:
+            conn.execute(text("ALTER TABLE income ADD COLUMN client VARCHAR(200) DEFAULT ''"))
+        if "paid" not in inc_cols:
+            conn.execute(text("ALTER TABLE income ADD COLUMN paid BOOLEAN DEFAULT TRUE" if engine.dialect.name == "postgresql" else "ALTER TABLE income ADD COLUMN paid BOOLEAN DEFAULT 1"))
+        if "status" not in req_cols:
+            conn.execute(text("ALTER TABLE contact_requests ADD COLUMN status VARCHAR(20) DEFAULT 'new'"))
+        if "notes" not in req_cols:
+            conn.execute(text("ALTER TABLE contact_requests ADD COLUMN notes TEXT DEFAULT ''"))
+        if "task_id" not in req_cols:
+            conn.execute(text("ALTER TABLE contact_requests ADD COLUMN task_id INTEGER"))
         if "assignee2_id" not in task_cols:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN assignee2_id INTEGER"))
         if "last_login_at" not in cols:

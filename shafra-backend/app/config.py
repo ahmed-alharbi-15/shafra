@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     OWNER2_PASSWORD: str = ""
     OWNER2_NAME: str = "نايف الحربي"
 
+    # إشعارات الإيميل (اختياري): لو ما انضبطت ما يرسل شي ولا يكسر الموقع
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 465  # 465 = SSL، 587 = STARTTLS
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    NOTIFY_EMAIL: str = ""  # يوصله إيميل عند كل طلب جديد من صفحة تواصل
+
     @property
     def database_url(self) -> str:
         url = self.DATABASE_URL
@@ -68,3 +76,31 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def send_mail(to: str, subject: str, body: str) -> None:
+    """يرسل إيميل نصي. يتجاهل بهدوء لو الإعدادات ناقصة أو صار خطأ (يستخدم كمهمة خلفية)."""
+    import smtplib
+    import ssl
+    from email.message import EmailMessage
+
+    s = get_settings()
+    if not (s.SMTP_HOST and s.SMTP_USER and s.SMTP_PASSWORD and to):
+        return
+    try:
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = s.SMTP_FROM or s.SMTP_USER
+        msg["To"] = to
+        msg.set_content(body)
+        if s.SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(s.SMTP_HOST, s.SMTP_PORT, context=ssl.create_default_context(), timeout=15) as srv:
+                srv.login(s.SMTP_USER, s.SMTP_PASSWORD)
+                srv.send_message(msg)
+        else:
+            with smtplib.SMTP(s.SMTP_HOST, s.SMTP_PORT, timeout=15) as srv:
+                srv.starttls(context=ssl.create_default_context())
+                srv.login(s.SMTP_USER, s.SMTP_PASSWORD)
+                srv.send_message(msg)
+    except Exception:
+        pass
