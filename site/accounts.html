@@ -238,7 +238,12 @@
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px">
           <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: #B4BAC4">اسم العمل<input id="w-title" type="text" maxlength="200" placeholder="مثلاً: موقع مطعم الشرق" style="min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 13px; font-family: inherit; box-sizing: border-box; width: 100%"></label>
           <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: #B4BAC4">رابط العمل (اختياري)<input id="w-url" type="url" dir="ltr" placeholder="https://..." style="min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 13px; font-family: inherit; box-sizing: border-box; width: 100%; text-align: right"></label>
-          <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: #B4BAC4">رابط صورة الغلاف (اختياري)<input id="w-img" type="url" dir="ltr" placeholder="https://res.cloudinary.com/..." style="min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 13px; font-family: inherit; box-sizing: border-box; width: 100%; text-align: right"></label>
+          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: #B4BAC4">
+            <label for="w-file">صورة الغلاف (اختياري)</label>
+            <input id="w-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px dashed #333943; background: #0F1215; color: #B4BAC4; font-size: 12.5px; font-family: inherit; box-sizing: border-box; width: 100%">
+            <input id="w-img" type="hidden">
+            <div id="w-prev" style="display: none; align-items: center; gap: 10px"><img id="w-prev-img" alt="معاينة الصورة" style="width: 96px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid #333943; background: #0F1215"><button type="button" id="w-img-clear" style="min-height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #4A2A2A; background: transparent; color: #FF8A8A; font-size: 12px; font-family: inherit; cursor: pointer">إزالة الصورة</button></div>
+          </div>
           <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: #B4BAC4">التقنيات (اختياري)<input id="w-stack" type="text" dir="ltr" maxlength="300" placeholder="HTML · CSS · JS · FastAPI" style="min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 13px; font-family: inherit; box-sizing: border-box; width: 100%; text-align: right"></label>
         </div>
         <label style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: #B4BAC4">وصف قصير<textarea id="w-desc" rows="1" maxlength="600" placeholder="وش سوى العمل ولمين" style="min-height: 56px; padding: 8px 10px; border-radius: 8px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 13px; font-family: inherit; box-sizing: border-box; width: 100%; resize: vertical"></textarea></label>
@@ -253,6 +258,11 @@
         <p id="w-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px"></p>
         <div><button type="submit" style="min-height: 38px; padding: 0 18px; border-radius: 9px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 13.5px; font-family: inherit; cursor: pointer">أضف العمل</button> <button type="button" id="w-cancel" style="display: none; min-height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 13.5px; font-family: inherit; cursor: pointer; margin-inline-start: 8px">إلغاء التعديل</button></div>
       </form>
+      <div id="work-static" style="display: none; flex-direction: column; gap: 6px; padding: 12px 14px; background: #15181D; border: 1px dashed #333943; border-radius: 12px">
+        <span style="font-size: 13.5px; font-weight: 600">أعمال ثابتة في الموقع (مو في لوحة التعديل)</span>
+        <span style="font-size: 12px; color: #9AA1AC">اضغط «استيراد للتعديل» عشان تقدر تعدّل اسمها ووصفها وصورتها وترتيبها من هنا. صفحة تفاصيل المشروع نفسها تبقى كما هي.</span>
+        <div id="work-static-list" style="display: flex; flex-direction: column; gap: 6px"></div>
+      </div>
       <div id="work-list" style="display: flex; flex-direction: column; gap: 6px"></div>
       <p id="work-empty" style="display: none; margin: 0; padding: 20px; text-align: center; color: #9AA1AC; background: #15181D; border: 1px solid #262A31; border-radius: 14px">ما أضفت أي عمل للحين. أول عمل تضيفه يطلع في صفحة الأعمال.</p>
     </section>
@@ -344,6 +354,7 @@
 <script src="js/auth.js"></script>
 <script src="js/portal-data.js"></script>
 <script src="js/portal-shell.js"></script>
+<script src="js/projects-data.js"></script>
 <script>
 if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(function () {
   const D = PortalData;
@@ -539,7 +550,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
     }
     var form = document.getElementById('work-form'), cancelBtn = document.getElementById('w-cancel'), submitBtn = form.querySelector('button[type="submit"]'), addLabel = submitBtn.textContent;
     function resetForm() {
-      editId = null; form.reset();
+      editId = null; form.reset(); document.getElementById('w-img').value = ''; showPrev();
       document.querySelector('input[name="w-cat"][value="site"]').checked = true; document.getElementById('w-pub').checked = true;
       submitBtn.textContent = addLabel; cancelBtn.style.display = 'none';
     }
@@ -547,7 +558,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
       editId = w.id;
       document.getElementById('w-title').value = w.title || '';
       document.getElementById('w-url').value = w.live_url || '';
-      document.getElementById('w-img').value = w.image_url || '';
+      document.getElementById('w-img').value = w.image_url || ''; showPrev();
       document.getElementById('w-stack').value = w.stack || '';
       document.getElementById('w-desc').value = w.desc || '';
       document.querySelectorAll('input[name="w-cat"]').forEach(function (c) { c.checked = (w.cats || []).indexOf(c.value) !== -1; });
@@ -556,7 +567,49 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
       showErr(''); form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     cancelBtn.addEventListener('click', function () { resetForm(); showErr(''); });
-    function load() { return Auth.request('/api/works/admin/all').then(render).catch(function (e) { showErr(e.message); }); }
+    var fileIn = document.getElementById('w-file'), imgIn = document.getElementById('w-img'), prev = document.getElementById('w-prev'), prevImg = document.getElementById('w-prev-img');
+    function showPrev() { var v = imgIn.value; prev.style.display = v ? 'flex' : 'none'; if (v) prevImg.src = v; if (!v) fileIn.value = ''; }
+    document.getElementById('w-img-clear').addEventListener('click', function () { imgIn.value = ''; showPrev(); });
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files[0]; if (!f) return; showErr('');
+      if (!/^image\//.test(f.type)) { showErr('اختر ملف صورة.'); fileIn.value = ''; return; }
+      var url = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        var W = 1280, sc = Math.min(1, W / im.width), c = document.createElement('canvas');
+        c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        var q = 0.82, out = c.toDataURL('image/jpeg', q);
+        while (out.length > 600000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+        URL.revokeObjectURL(url);
+        if (out.length > 900000) { showErr('الصورة كبيرة مرة، اختر صورة أصغر.'); fileIn.value = ''; return; }
+        imgIn.value = out; showPrev();
+      };
+      im.onerror = function () { showErr('ما قدرت أقرأ الصورة.'); fileIn.value = ''; };
+      im.src = url;
+    });
+    var staticBox = document.getElementById('work-static'), staticList = document.getElementById('work-static-list');
+    function renderStatic() {
+      var have = cache.map(function (w) { return w.href; });
+      var rest = (typeof ProjectsData !== 'undefined' ? ProjectsData : []).filter(function (p) {
+        return p.title && p.title.indexOf('[') < 0 && have.indexOf('projects/project.html?id=' + p.id) < 0;
+      });
+      staticBox.style.display = rest.length ? 'flex' : 'none';
+      staticList.innerHTML = rest.map(function (p) {
+        return '<div style="display:flex;align-items:center;gap:12px"><span style="flex:1;font-size:14px">' + esc(p.title) + '</span><button type="button" data-import="' + esc(p.id) + '" style="' + btn + '">استيراد للتعديل</button></div>';
+      }).join('');
+    }
+    staticList.addEventListener('click', function (e) {
+      var t = e.target.closest('button[data-import]'); if (!t) return;
+      var p = ProjectsData.filter(function (x) { return x.id === t.dataset.import; })[0]; if (!p) return;
+      t.disabled = true; showErr('');
+      var url = p.meta && /^https?:\/\//.test(p.meta.url || '') ? p.meta.url : null;
+      Auth.request('/api/works', { method: 'POST', body: {
+        slug: p.id, title: p.title, desc: (p.summary && p.summary.indexOf('[') < 0) ? p.summary : '',
+        cats: String(p.filterCats || 'site').split(' '), href: 'projects/project.html?id=' + p.id,
+        live_url: url, image_url: p.heroImage ? '/' + p.heroImage : null, is_personal: !!p.personal, is_published: true
+      } }).then(load).catch(function (x) { showErr(x.message); t.disabled = false; });
+    });
+    function load() { return Auth.request('/api/works/admin/all').then(function (r) { render(r); renderStatic(); }).catch(function (e) { showErr(e.message); }); }
     load();
     list.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
@@ -583,7 +636,7 @@ if (Auth.guard({ staff: true, perm: 'viewAccounts' })) PortalData.ready.then(fun
       if (!title) { showErr('اكتب اسم العمل.'); return; }
       if (!cats.length) { showErr('اختر قسم واحد على الأقل.'); return; }
       var url = document.getElementById('w-url').value.trim(), img = document.getElementById('w-img').value.trim();
-      if ((url && !/^https?:\/\//i.test(url)) || (img && !/^https?:\/\//i.test(img))) { showErr('الروابط لازم تبدأ بـ https://'); return; }
+      if (url && !/^https?:\/\//i.test(url)) { showErr('رابط العمل لازم يبدأ بـ https://'); return; }
       var body = {
         title: title, desc: document.getElementById('w-desc').value.trim(), cats: cats,
         stack: document.getElementById('w-stack').value.trim(), live_url: url || null, image_url: img || null,

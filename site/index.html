@@ -29,8 +29,6 @@
 <script>try{if(sessionStorage.getItem('shafra_loaded'))document.documentElement.classList.add('no-loading');}catch(e){}</script>
 <link rel="stylesheet" href="css/transition.css">
 <link rel="stylesheet" href="css/loading.css">
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0D0F12">
 </head>
 <body style="background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh">
 <div id="site-transition-bar" aria-hidden="true"></div>
@@ -306,10 +304,11 @@
 
       function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
       function safeUrl(u) { return /^(https?:\/\/|projects\/|\/)/i.test(u || '') ? u : ''; }
+      function safeImg(u) { return /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/i.test(u || '') ? u : safeUrl(u); }
       var CAT_LABEL = { site: 'موقع', app: 'تطبيق', dash: 'داشبورد', student: 'مشروع طلاب' };
       function workCard(w, big) {
-        var url = safeUrl(w.live_url) || safeUrl(w.href);
-        var img = safeUrl(w.image_url);
+        var url = safeUrl(w.href) || safeUrl(w.live_url);
+        var img = safeImg(w.image_url);
         var tags = (w.cats || []).map(function (c) { return '<span style="font-size: 13px; padding: 4px 10px; border-radius: 99px; background: #1E2228; color: #C9CED6">' + esc(CAT_LABEL[c] || c) + '</span>'; }).join('');
         var top = img
           ? '<div style="height: ' + (big ? 240 : 220) + 'px; background: #101317; overflow: hidden; border-bottom: 1px solid #262A31"><img src="' + esc(img) + '" alt="' + esc(w.title) + '" loading="lazy" style="display: block; width: 100%; height: 100%; object-fit: cover"></div>'
@@ -328,7 +327,10 @@
       fetch(base + '/api/works').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         if (!d || !d.items) return;
         var g = document.getElementById('featured-grid');
-        d.items.slice(0, 2).forEach(function (w) { g.appendChild(workCard(w, true)); });
+        d.items.slice(0, 2).forEach(function (w) {
+          var card = workCard(w, true), old = w.href && Array.prototype.filter.call(g.children, function (c) { return c.getAttribute('href') === w.href; })[0];
+          if (old) g.replaceChild(card, old); else g.appendChild(card);
+        });
       }).catch(function () {});
 })();
 </script>
