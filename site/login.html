@@ -209,7 +209,20 @@
     }
     tabs.login.addEventListener('click', function () { setMode('login'); });
     tabs.register.addEventListener('click', function () { setMode('register'); });
-    setMode(params.get('mode') === 'register' ? 'register' : 'login');
+    // دعوة موظف: الرابط فيه ?invite=TOKEN، يفتح التسجيل بإيميل الدعوة ثابت
+    const inviteToken = params.get('invite');
+    let inviteOk = false;
+    setMode(params.get('mode') === 'register' || inviteToken ? 'register' : 'login');
+    if (inviteToken) {
+      Auth.request('/api/invites/' + encodeURIComponent(inviteToken) + '/info').then(function (inv) {
+        const em = document.getElementById('r-email');
+        em.value = inv.email; em.readOnly = true; inviteOk = true;
+        const note = document.createElement('p');
+        note.style.cssText = 'margin:0;padding:10px 12px;border-radius:10px;background:#1B2410;border:1px solid #3A4A1C;color:#D7F79A;font-size:14px;line-height:1.7';
+        note.textContent = 'دعوة للانضمام لفريق شفرة بصفة ' + Auth.roleLabel(inv.role) + '. أكمل بياناتك لإنشاء الحساب.';
+        regForm.insertBefore(note, regForm.firstChild);
+      }).catch(function () { showErr('r-err', 'رابط الدعوة غير صالح أو مستخدم من قبل.'); });
+    }
 
     document.querySelectorAll('.toggle-pw').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -261,7 +274,8 @@
       const r = await busy(regForm, 'r-err', 'جاري إنشاء الحساب…', function () {
         return Auth.register({
           name: document.getElementById('r-name').value, email: document.getElementById('r-email').value,
-          phone: document.getElementById('r-phone').value, password: pw, remember: document.getElementById('r-remember').checked
+          phone: document.getElementById('r-phone').value, password: pw, remember: document.getElementById('r-remember').checked,
+          invite: inviteOk ? inviteToken : null
         });
       });
       if (!r.ok) { showErr('r-err', r.error); return; }

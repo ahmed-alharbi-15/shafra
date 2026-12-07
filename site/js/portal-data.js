@@ -48,7 +48,8 @@ const PortalData = {
       admin: u.role === 'owner' || u.role === 'admin', status: u.status || 'متاح',
       domains: u.domains || [], languages: u.languages || [], skills: u.languages || [],
       joined: u.createdAt, duties: [], meetings: u.meetings || { attended: 0, total: 0 },
-      history: (u.history || []).filter((h) => h.due && h.done)
+      history: (u.history || []).filter((h) => h.due && h.done),
+      isActive: u.isActive !== false, note: u.note, lastLogin: u.lastLogin
     };
   },
   _task(t) {

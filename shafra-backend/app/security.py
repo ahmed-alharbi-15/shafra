@@ -18,6 +18,7 @@ bearer = HTTPBearer(auto_error=False)
 PERMS = {
     "viewPortal": ("owner", "admin", "moderator", "employee"),
     "viewAccounts": ("owner", "admin"),
+    "viewRequests": ("owner", "admin", "moderator", "employee"),  # طلبات العملاء
     "viewAllTasks": ("owner", "admin", "moderator"),
     # المشرف يضيف المهام ويوزعها ويتابع الموظفين؛ الحذف والرتب والمال للـ Owner
     "createTask": ("owner", "admin", "moderator"),
@@ -69,6 +70,8 @@ def get_current_user(
     user = db.get(User, user_id)
     if not user:
         raise unauthorized
+    if not user.is_active:
+        raise HTTPException(status_code=401, detail="حسابك موقوف، تواصل مع الإدارة.")
     return user
 
 

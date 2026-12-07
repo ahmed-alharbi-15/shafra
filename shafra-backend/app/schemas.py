@@ -22,6 +22,7 @@ class RegisterIn(BaseModel):
     phone: str | None = None
     password: str = Field(min_length=8, max_length=72)
     remember: bool = False
+    invite: str | None = Field(default=None, max_length=64)
 
     @field_validator("name")
     @classmethod
@@ -86,6 +87,30 @@ class RoleIn(BaseModel):
     role: AssignableRole
 
 
+class ActiveIn(BaseModel):
+    active: bool
+
+
+class NoteIn(BaseModel):
+    note: str = Field(default="", max_length=2000)
+
+
+class InviteIn(BaseModel):
+    email: EmailStr
+    role: Literal["admin", "moderator", "employee"] = "employee"
+
+
+class InviteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    role: str
+    token: str
+    created_at: datetime
+    used_at: datetime | None = None
+
+
 class MeetingsIn(BaseModel):
     attended: int = Field(ge=0)
     total: int = Field(ge=0)
@@ -116,6 +141,8 @@ class UserOut(BaseModel):
     meetings: Meetings
     created_at: datetime
     last_login_at: datetime | None = None  # للـ Owner بس
+    is_active: bool = True
+    note: str | None = None  # ملاحظة داخلية: Owner والأدمن بس
 
 
 class PersonOut(UserOut):

@@ -25,6 +25,7 @@ const Auth = (function () {
   const PERMS = {
     viewPortal:   ['owner', 'admin', 'moderator', 'employee'],
     viewAccounts: ['owner', 'admin'],
+    viewRequests: ['owner', 'admin', 'moderator', 'employee'], // طلبات العملاء
     viewAllTasks: ['owner', 'admin', 'moderator'],
     createTask:   ['owner', 'admin', 'moderator'], // يضيف مهمة جديدة
     assignTask:   ['owner', 'admin', 'moderator'], // يوزّع المهام ويتابع الموظفين
@@ -69,7 +70,8 @@ const Auth = (function () {
       id: String(u.id), apiId: u.id, name: u.name, email: u.email, phone: u.phone || '',
       phoneHidden: u.phone === null, role: u.role, domains: u.domains || [], languages: u.languages || [],
       status: u.status || 'متاح', meetings: u.meetings || { attended: 0, total: 0 }, history: u.history || [],
-      createdAt: String(u.created_at || '').slice(0, 10), lastLogin: u.last_login_at || null
+      createdAt: String(u.created_at || '').slice(0, 10), lastLogin: u.last_login_at || null,
+      isActive: u.is_active !== false, note: u.note == null ? null : u.note
     };
   }
 
@@ -146,7 +148,7 @@ const Auth = (function () {
     return attempt(async function () {
       const r = await request('/api/auth/register', { method: 'POST', body: {
         name: String(data.name || '').trim(), email: String(data.email || '').trim(),
-        phone: String(data.phone || '').trim() || null, password: data.password || '', remember: !!data.remember
+        phone: String(data.phone || '').trim() || null, password: data.password || '', remember: !!data.remember, invite: data.invite || null
       } });
       saveSession(r.access_token, r.user, !!data.remember);
       return { user: normalize(r.user) };

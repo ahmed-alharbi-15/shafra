@@ -37,6 +37,10 @@ def migrate_schema() -> None:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN assignee2_id INTEGER"))
         if "last_login_at" not in cols:
             conn.execute(text(f"ALTER TABLE users ADD COLUMN last_login_at {ts}"))
+        if "is_active" not in cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN DEFAULT TRUE NOT NULL" if engine.dialect.name == "postgresql" else "ALTER TABLE users ADD COLUMN is_active BOOLEAN DEFAULT 1 NOT NULL"))
+        if "staff_note" not in cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN staff_note TEXT DEFAULT ''"))
         if engine.dialect.name == "postgresql":  # الصور المرفوعة أطول من 500 حرف
             conn.execute(text("ALTER TABLE works ALTER COLUMN image_url TYPE TEXT"))
     with SessionLocal() as db:

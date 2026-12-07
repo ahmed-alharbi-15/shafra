@@ -20,13 +20,13 @@
     document.querySelectorAll('a[href="accounts.html"]').forEach(function (a) { a.style.display = 'none'; });
   }
   // طلبات العملاء (من صفحة تواصل): تظهر للـ Owner والأدمن فقط، مع عدد غير المقروء
-  if (Auth.can('viewAccounts', me) && document.getElementById('count-requests')) {
+  if (Auth.can('viewRequests', me) && document.getElementById('count-requests')) {
     const b0 = document.getElementById('count-requests');
     Auth.request('/api/contact/admin/all').then(function (rows) {
       const fresh = rows.filter(function (r) { return !r.is_read; }).length;
       if (fresh) { b0.textContent = String(fresh); b0.style.cssText += ';color:#0D0F12;background:var(--accent);padding:1px 7px;border-radius:99px;opacity:1;font-weight:600'; }
     }).catch(function () {});
-  } else if (Auth.can('viewAccounts', me)) {
+  } else if (Auth.can('viewRequests', me)) {
     const nav = document.querySelector('nav[aria-label="أقسام البوابة"]');
     const tpl = nav && nav.querySelector('a.side-btn');
     if (tpl) {
@@ -57,6 +57,18 @@
         const fresh = rows.filter(function (r) { return !r.is_read; }).length;
         if (badge && fresh) { badge.textContent = String(fresh); badge.style.cssText += ';color:#0D0F12;background:var(--accent);padding:1px 7px;border-radius:99px;opacity:1;font-weight:600'; }
       }).catch(function () {});
+    }
+  }
+
+  if (Auth.can('viewRequests', me) && !Auth.can('viewAccounts', me)) {
+    const bn = document.querySelector('.portal-bottomnav');
+    const tplA = bn && bn.querySelector('a');
+    if (bn && tplA && !bn.querySelector('a[href="accounts.html#requests-admin"]')) {
+      const a = tplA.cloneNode(true);
+      a.href = 'accounts.html#requests-admin'; a.setAttribute('aria-current', 'false');
+      const sp = a.querySelector('span'); if (sp) sp.textContent = 'الطلبات';
+      const svg = a.querySelector('svg'); if (svg) svg.innerHTML = '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>';
+      bn.insertBefore(a, bn.querySelector('a[href^="profile.html"]'));
     }
   }
 

@@ -38,6 +38,8 @@ class User(Base):
     meetings_total: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)  # false = حساب موقوف
+    staff_note: Mapped[str] = mapped_column(Text, default="")  # ملاحظة داخلية (Owner والأدمن بس)
 
     tasks: Mapped[list["Task"]] = relationship(back_populates="assignee")
 
@@ -150,3 +152,16 @@ class ActivityLog(Base):
     action: Mapped[str] = mapped_column(String(60))
     detail: Mapped[str] = mapped_column(String(300), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class Invite(Base):
+    """دعوة موظف: الـ Owner يكتب الإيميل والرتبة ويوصله رابط ينشئ منه حسابه"""
+
+    __tablename__ = "invites"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    role: Mapped[str] = mapped_column(String(20), default="employee")
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

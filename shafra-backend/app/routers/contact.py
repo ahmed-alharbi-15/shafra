@@ -12,7 +12,9 @@ from ..models import ContactRequest, Task, TaskItem, User
 from ..security import require
 from ..serializers import log_activity
 
-require_admin = require("viewAccounts")  # Owner و أدمن
+require_admin = require("viewAccounts")  # Owner و أدمن (الحذف)
+require_team = require("viewRequests")  # كل الفريق (عرض وحالة وملاحظات)
+require_maker = require("createTask")  # تحويل لمهمة: مشرف وأعلى
 
 router = APIRouter(prefix="/api/contact", tags=["Contact"])
 
@@ -82,13 +84,13 @@ def send_request(data: ContactIn, request: Request, background: BackgroundTasks,
 
 
 @router.get("/admin/all", response_model=list[ContactOut])
-def list_requests(_: User = Depends(require_admin), db: Session = Depends(get_db)):
+def list_requests(_: User = Depends(require_team), db: Session = Depends(get_db)):
     rows = db.scalars(select(ContactRequest).order_by(ContactRequest.created_at.desc())).all()
     return [_out(r) for r in rows]
 
 
 @router.patch("/{req_id}/read", response_model=ContactOut)
-def mark_read(req_id: int, _: User = Depends(require_admin), db: Session = Depends(get_db)):
+def mark_read(req_id: int, _: User = Depends(require_team), db: Session = Depends(get_db)):
     r = db.get(ContactRequest, req_id)
     if not r:
         raise HTTPException(status_code=404, detail="الطلب غير موجود")
@@ -108,7 +110,7 @@ def delete_request(req_id: int, user: User = Depends(require_admin), db: Session
 
 
 @router.patch("/{req_id}", response_model=ContactOut)
-def update_request(req_id: int, data: ContactPatch, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def update_request(req_id: int, data: ContactPatch, user: User = Depends(require_team), db: Session = Depends(get_db)):
     """حالة الطلب والملاحظات الداخلية"""
     r = db.get(ContactRequest, req_id)
     if not r:
@@ -127,7 +129,7 @@ def update_request(req_id: int, data: ContactPatch, user: User = Depends(require
 
 
 @router.post("/{req_id}/to-task", response_model=ContactOut)
-def to_task(req_id: int, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def to_task(req_id: int, user: User = Depends(require_maker), db: Session = Depends(get_db)):
     """يحوّل الطلب لمهمة جاهزة في بوابة الفريق"""
     r = db.get(ContactRequest, req_id)
     if not r:

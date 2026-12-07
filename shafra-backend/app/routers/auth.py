@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
-from ..models import STAFF, Task, User
+from ..models import STAFF, Invite, Task, User
 from ..schemas import DeleteMe, EmailChange, LoginIn, MeUpdate, PasswordChange, RegisterIn, TokenOut, UserOut
 from ..security import create_access_token, get_current_user, hash_password, verify_password
 from ..serializers import user_out
@@ -22,7 +22,15 @@ def register(data: RegisterIn, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="هذا الإيميل محجوز.")
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status_code=400, detail="هذا الإيميل مسجّل من قبل.")
-    user = User(name=data.name, email=email, phone=data.phone or "", hashed_password=hash_password(data.password), role="client")
+    role = "client"
+    invite = None
+    if data.invite:
+        invite = db.scalar(select(Invite).where(Invite.token == data.invite))
+        if not invite or invite.used_at is not None or invite.email.lower() != email:
+            raise HTTPException(status_code=400, detail="رابط الدعوة غير صالح أو مستخدم، أو الإيميل ما يطابق الدعوة.")
+        role = invite.role
+        invite.used_at = datetime.now(timezone.utc)
+    user = User(name=data.name, email=email, phone=data.phone or "", hashed_password=hash_password(data.password), role=role)
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -34,6 +42,8 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == data.email.lower()))
     if not user or not verify_password(data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="الإيميل أو كلمة المرور غلط.")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="حسابك موقوف، تواصل مع الإدارة.")
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
     return TokenOut(access_token=create_access_token(user.id, data.remember), user=user_out(user))

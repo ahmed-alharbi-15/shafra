@@ -56,7 +56,9 @@ def user_out(user: User, viewer: User | None = None) -> UserOut:
         status=user.status,
         meetings=Meetings(attended=user.meetings_attended, total=user.meetings_total),
         created_at=user.created_at,
-        last_login_at=user.last_login_at if (viewer is not None and can("manageRoles", viewer)) else None,
+        last_login_at=user.last_login_at if (viewer is not None and (can("manageRoles", viewer) or can("viewAccounts", viewer))) else None,
+        is_active=user.is_active,
+        note=(user.staff_note or "") if (viewer is not None and can("viewAccounts", viewer)) else None,
     )
 
 

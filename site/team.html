@@ -126,6 +126,12 @@
         <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> الفريق</p>
         <h1 style="margin: 0; font-size: 32px; font-weight: 700">الموظفين</h1>
       </div>
+      <div id="people-tools" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+        <input id="pp-q" type="search" placeholder="ابحث بالاسم أو الإيميل" aria-label="بحث في الموظفين" style="flex: 1 1 220px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 14px; font-family: inherit">
+        <select id="pp-role" aria-label="فلتر الرتبة" style="min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-family: inherit; font-size: 14px"><option value="">كل الرتب</option></select>
+        <select id="pp-skill" aria-label="فلتر المجال أو اللغة" style="min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-family: inherit; font-size: 14px"><option value="">كل المجالات واللغات</option></select>
+        <button type="button" id="pp-invite" style="display: none; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 14px; font-family: inherit; cursor: pointer">+ دعوة موظف</button>
+      </div>
       <div id="people-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px"></div>
     </div>
   </main>
@@ -278,7 +284,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       const canEdit = isOwner || D.assigneesOf(t).includes(ME.id);
       let controlsHtml = '';
       if (isOwner) {
-        const mk = (cur, slot) => '<select data-assign="' + t.id + '" data-slot="' + slot + '" style="min-height:40px;padding:0 10px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:14px"><option value=""' + (cur ? '' : ' selected') + '>' + (slot === 1 ? 'مفتوحة للجميع' : 'بدون مسؤول ثاني') + '</option>' + D.people.map((p) => '<option value="' + p.id + '"' + (p.id === cur ? ' selected' : '') + '>' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('') + '</select>';
+        const mk = (cur, slot) => '<select data-assign="' + t.id + '" data-slot="' + slot + '" style="min-height:40px;padding:0 10px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:14px"><option value=""' + (cur ? '' : ' selected') + '>' + (slot === 1 ? 'مفتوحة للجميع' : 'بدون مسؤول ثاني') + '</option>' + D.people.filter((p) => p.isActive !== false).map((p) => '<option value="' + p.id + '"' + (p.id === cur ? ' selected' : '') + '>' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('') + '</select>';
         controlsHtml += '<div style="border-top:1px solid #22262D;padding:12px 22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:14px;color:#B4BAC4">المسؤولين عن المهمة</span>' + mk(t.assignee, 1) + mk(t.assignee2, 2) + '</div>';
       }
       if (canEdit && st !== 'done') {
@@ -377,31 +383,169 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   // ---- people ----
   const ROLE_OPTS = ['admin', 'moderator', 'employee', 'client'];
 
+  const pf = { q: '', role: '', skill: '' };
+  const today = new Date().toISOString().slice(0, 10);
+  const ROLE_ALL = ['owner', 'admin', 'moderator', 'employee'];
+  function loadOf(p) {
+    const mine = D.tasks.filter((t) => D.assigneesOf(t).includes(p.id));
+    const open = mine.filter((t) => D.statusOf(t) !== 'done');
+    return { open: open.length, late: open.filter((t) => t.due && t.due < today).length, done: mine.length - open.length };
+  }
+  function ago(iso) {
+    if (!iso) return 'ما دخل للحين';
+    const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    if (m < 2) return 'الحين';
+    if (m < 60) return 'قبل ' + m + ' د';
+    const h = Math.round(m / 60); if (h < 24) return 'قبل ' + h + ' س';
+    const d = Math.round(h / 24); return d < 30 ? 'قبل ' + d + ' يوم' : new Date(iso).toLocaleDateString('en-GB');
+  }
+  function fillFilters() {
+    const roleSel = document.getElementById('pp-role'), skillSel = document.getElementById('pp-skill');
+    if (roleSel.options.length <= 1) roleSel.insertAdjacentHTML('beforeend', ROLE_ALL.map((r) => '<option value="' + r + '">' + Auth.roleLabel(r) + '</option>').join(''));
+    const skills = Array.from(new Set(D.people.reduce((a, p) => a.concat(p.domains, p.languages), []))).sort();
+    const cur = skillSel.value;
+    skillSel.innerHTML = '<option value="">كل المجالات واللغات</option>' + skills.map((x) => '<option value="' + esc(x) + '">' + esc(x) + '</option>').join('');
+    skillSel.value = skills.indexOf(cur) >= 0 ? cur : '';
+    document.getElementById('pp-invite').style.display = Auth.can('manageRoles', ME) ? '' : 'none';
+  }
+  const gbtn = 'min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-size:14px;font-family:inherit;cursor:pointer';
+
   function renderPeople() {
-    document.getElementById('people-grid').innerHTML = D.people.map(function (p, pi) {
-      const taskCount = D.tasks.filter((t) => D.assigneesOf(t).includes(p.id) && D.statusOf(t) !== 'done').length;
+    fillFilters();
+    const q = pf.q.trim().toLowerCase();
+    const list = D.people.filter(function (p) {
+      if (pf.role && p.roleKey !== pf.role) return false;
+      if (pf.skill && p.domains.indexOf(pf.skill) < 0 && p.languages.indexOf(pf.skill) < 0) return false;
+      return !q || (p.name + ' ' + p.email).toLowerCase().indexOf(q) >= 0;
+    });
+    const canAdmin = Auth.can('viewAccounts', ME), canOwner = Auth.can('manageRoles', ME);
+    document.getElementById('people-grid').innerHTML = list.length ? list.map(function (p, pi) {
+      const L = loadOf(p);
       const badgeStyle = 'font-size:12px;padding:3px 10px;border-radius:99px;' + (p.roleKey === 'owner' ? 'background:var(--accent);color:#0D0F12;font-weight:600' : 'border:1px solid #333943;color:#C9CED6');
       const chip = (x) => '<span class="mono" style="font-size:12px;padding:4px 9px;border-radius:7px;border:1px solid #333943;color:#C9CED6">' + esc(x) + '</span>';
       const domains = p.domains.length ? p.domains.map((x) => '<span style="font-size:12px;padding:4px 10px;border-radius:99px;background:#1E2228;color:#D7DBE1">' + esc(x) + '</span>').join('') : '<span style="font-size:13px;color:#6E7681">ما حدد مجاله للحين</span>';
       const langs = p.languages.map(chip).join('');
       const phone = p.phone ? '<span dir="ltr" class="mono" style="font-size:13px;color:#B4BAC4;text-align:right">' + esc(p.phone) + '</span>' : '';
-      return '<article class="pop hov-card" style="animation-delay:' + (pi * 0.08).toFixed(2) + 's;padding:24px;background:#15181D;border:1px solid #262A31;border-radius:16px;display:flex;flex-direction:column;gap:16px">' +
+      const dot = D.dotColor[p.status] || '#6E7681';
+      const stat = p.isActive === false ? '<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:#3A1E1E;color:#FF8A8A">موقوف</span>'
+        : '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#9AA1AC"><i style="width:8px;height:8px;border-radius:50%;background:' + dot + '"></i>' + esc(p.status) + '</span>';
+      const seen = (canAdmin || canOwner) ? '<span style="font-size:12px;color:#6E7681">آخر دخول: ' + esc(ago(p.lastLogin)) + '</span>' : '';
+      const loadBar = '<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;font-size:13px;color:#9AA1AC"><span><b class="mono" style="color:#F2F3F5">' + L.open + '</b> مفتوحة' + (L.late ? ' · <b class="mono" style="color:#FFB547">' + L.late + '</b> متأخرة' : '') + '</span><span><b class="mono" style="color:var(--accent)">' + L.done + '</b> منجزة</span></div>' +
+        '<div style="height:6px;border-radius:99px;background:#22262D;overflow:hidden"><div style="height:100%;width:' + Math.min(100, L.open * 20) + '%;background:' + (L.late ? '#FFB547' : 'var(--accent)') + '"></div></div></div>';
+      const roleSel = (canOwner && p.roleKey !== 'owner') ? '<select data-role-card="' + p.id + '" aria-label="رتبة ' + esc(p.name) + '" style="min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:13px">' + ROLE_OPTS.map((r) => '<option value="' + r + '"' + (p.roleKey === r ? ' selected' : '') + '>' + Auth.roleLabel(r) + '</option>').join('') + '</select>' : '';
+      const susp = (canAdmin && p.roleKey !== 'owner' && p.id !== ME.id && (p.roleKey !== 'admin' || canOwner)) ? '<button type="button" data-active-card="' + p.id + '" data-to="' + (p.isActive === false ? '1' : '0') + '" style="' + gbtn + (p.isActive === false ? '' : ';color:#FF8A8A;border-color:#4A2A2A') + '">' + (p.isActive === false ? 'تفعيل' : 'إيقاف') + '</button>' : '';
+      return '<article class="pop hov-card" style="animation-delay:' + (pi * 0.05).toFixed(2) + 's;padding:24px;background:#15181D;border:1px solid #262A31;border-radius:16px;display:flex;flex-direction:column;gap:14px;' + (p.isActive === false ? 'opacity:.7' : '') + '">' +
         '<div style="display:flex;align-items:center;gap:14px">' +
         '<span class="float" style="width:52px;height:52px;border-radius:14px;background:#1E2228;border:1px solid #333943;display:inline-flex;align-items:center;justify-content:center;color:var(--accent);font-size:22px;font-weight:700">' + esc(p.initial) + '</span>' +
         '<div style="display:flex;flex-direction:column;gap:2px;min-width:0">' +
         '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;font-weight:600">' + esc(p.name) + '</h2><span style="' + badgeStyle + '">' + esc(p.title) + '</span></div>' +
         '<span dir="ltr" style="color:#9AA1AC;font-size:13px;text-align:right">' + esc(p.email) + '</span>' + phone + '</div></div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' + stat + seen + '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:6px">' + domains + '</div>' +
-        '<div dir="ltr" class="chips" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">' + langs + '</div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid #22262D;gap:12px">' +
-        '<span style="font-size:14px;color:#9AA1AC"><span class="mono" style="color:#F2F3F5">' + taskCount + '</span> مهام مفتوحة</span>' +
-        '<div style="display:flex;gap:8px">' +
-        '<button type="button" class="ghost" data-show-tasks="' + p.id + '" style="min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-size:14px;font-family:inherit;cursor:pointer">مهامه</button>' +
+        '<div dir="ltr" class="chips" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">' + langs + '</div>' + loadBar +
+        '<div style="display:flex;justify-content:flex-end;align-items:center;padding-top:12px;border-top:1px solid #22262D;gap:8px;flex-wrap:wrap">' + roleSel + susp +
+        '<button type="button" data-show-tasks="' + p.id + '" style="' + gbtn + '">مهامه</button>' +
+        '<button type="button" data-detail="' + p.id + '" style="' + gbtn + '">التفاصيل</button>' +
         '<a href="profile.html?id=' + p.id + '" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-weight:600;font-size:14px;text-decoration:none">الملف</a>' +
-        '</div></div></article>';
-    }).join('');
+        '</div></article>';
+    }).join('') : '<p style="margin:0;padding:24px;color:#9AA1AC;background:#15181D;border:1px solid #262A31;border-radius:14px;grid-column:1/-1;text-align:center">ما فيه نتائج تطابق البحث.</p>';
     renderRoleManager();
   }
+  async function reloadPeople() {
+    try { D.people = (await Auth.request('/api/people')).map((u) => D._person(Auth.normalize(u))); } catch (err) {}
+    updateCounts(); renderPeople(); renderAll();
+  }
+  document.getElementById('pp-q').addEventListener('input', function (e) { pf.q = e.target.value; renderPeople(); document.getElementById('pp-q').focus(); });
+  document.getElementById('pp-role').addEventListener('change', function (e) { pf.role = e.target.value; renderPeople(); });
+  document.getElementById('pp-skill').addEventListener('change', function (e) { pf.skill = e.target.value; renderPeople(); });
+
+  // رتبة من البطاقة + إيقاف/تفعيل
+  document.addEventListener('change', function (e) {
+    const sel = e.target.closest('select[data-role-card]');
+    if (!sel) return;
+    sel.disabled = true;
+    Auth.setRole(ME.id, sel.getAttribute('data-role-card'), sel.value).then(function (r) { if (!r.ok) D.notify(r.error); return reloadPeople(); });
+  });
+  document.addEventListener('click', function (e) {
+    const b = e.target.closest('[data-active-card]');
+    if (!b) return;
+    const on = b.getAttribute('data-to') === '1';
+    if (!on && !confirm('توقف هذا الحساب؟ ما يقدر يدخل لين تفعّله.')) return;
+    b.disabled = true;
+    D.run(function () { return Auth.request('/api/users/' + b.getAttribute('data-active-card') + '/active', { method: 'PATCH', body: { active: on } }); }).then(reloadPeople);
+  });
+
+  // ---- صفحة تفاصيل الموظف ----
+  function ppDlg(id, html) {
+    let d = document.getElementById(id);
+    if (!d) { d = document.createElement('dialog'); d.id = id; d.style.cssText = 'width:min(640px,94vw);max-height:90vh;overflow:auto;padding:0;border-radius:18px;border:1px solid #333943;background:#15181D;color:#F2F3F5;font-family:inherit'; document.body.appendChild(d); d.addEventListener('click', function (e) { if (e.target === d) d.close(); }); }
+    d.innerHTML = html; if (!d.open) d.showModal(); return d;
+  }
+  const sec = (t, body) => '<section style="display:flex;flex-direction:column;gap:8px"><h3 style="margin:0;font-size:15px;font-weight:600;color:#D7DBE1">' + t + '</h3>' + body + '</section>';
+  const row = (a, b) => '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 12px;background:#0F1215;border:1px solid #22262D;border-radius:10px;font-size:13.5px"><span style="min-width:0">' + a + '</span><span style="color:#9AA1AC;flex:none">' + b + '</span></div>';
+  async function openDetail(id) {
+    const p = D.byId(id); if (!p) return;
+    const mine = D.tasks.filter((t) => D.assigneesOf(t).includes(p.id));
+    const open = mine.filter((t) => D.statusOf(t) !== 'done');
+    const wa = p.phone ? (function () { let n = String(p.phone).replace(/[^\d+]/g, '').replace(/^\+/, '').replace(/^00/, ''); if (/^0/.test(n)) n = '966' + n.slice(1); else if (/^5\d{8}$/.test(n)) n = '966' + n; return n.length >= 9 ? 'https://wa.me/' + n : ''; })() : '';
+    const canAdmin = Auth.can('viewAccounts', ME);
+    const body = '<div style="padding:24px;display:flex;flex-direction:column;gap:18px">' +
+      '<div style="display:flex;align-items:center;gap:12px"><span style="width:48px;height:48px;border-radius:12px;background:#1E2228;display:inline-flex;align-items:center;justify-content:center;color:var(--accent);font-size:20px;font-weight:700">' + esc(p.initial) + '</span><div style="flex:1;min-width:0"><h2 style="margin:0;font-size:20px">' + esc(p.name) + '</h2><span style="font-size:13px;color:#9AA1AC">' + esc(p.title) + ' · ' + esc(p.status) + (p.isActive === false ? ' · موقوف' : '') + '</span></div><button type="button" data-close style="' + gbtn + '">إغلاق</button></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px"><a href="mailto:' + esc(p.email) + '" dir="ltr" style="' + gbtn + ';display:inline-flex;align-items:center;text-decoration:none">' + esc(p.email) + '</a>' + (wa ? '<a href="' + wa + '" target="_blank" rel="noopener" style="min-height:44px;padding:0 14px;border-radius:10px;background:var(--accent);color:#0D0F12;font-weight:600;font-size:14px;display:inline-flex;align-items:center;text-decoration:none">واتساب</a>' : '') + '</div>' +
+      sec('مهامه المفتوحة (' + open.length + ')', open.length ? open.map((t) => row(esc(t.title), t.due ? '<span dir="ltr" class="mono">' + esc(t.due) + '</span>' : '—')).join('') : '<span style="font-size:13px;color:#6E7681">ما عنده مهام مفتوحة.</span>') +
+      sec('آخر تسليماته (' + p.history.length + ')', p.history.length ? p.history.slice(0, 6).map((h) => row(esc(h.title), '<span dir="ltr" class="mono">' + esc(h.done) + '</span>')).join('') : '<span style="font-size:13px;color:#6E7681">ما سلّم شي للحين.</span>') +
+      (canAdmin ? '<div id="dt-act"></div>' + sec('ملاحظة داخلية (ما يشوفها غير Owner والأدمن)', '<textarea id="dt-note" rows="3" maxlength="2000" style="padding:10px 12px;border-radius:10px;border:1px solid #333943;background:#0F1215;color:#F2F3F5;font-family:inherit;font-size:14px;resize:vertical">' + esc(p.note || '') + '</textarea><div><button type="button" id="dt-save" data-id="' + p.id + '" style="min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer">حفظ الملاحظة</button></div>') : '') +
+      '</div>';
+    ppDlg('pp-dialog', body);
+    if (canAdmin) {
+      D.run(function () { return Auth.request('/api/users/' + p.id + '/activity'); }).then(function (rows) {
+        const box = document.getElementById('dt-act'); if (!box || !rows) return;
+        box.innerHTML = sec('آخر نشاطه', rows.length ? rows.slice(0, 8).map((r) => row(esc(r.action) + (r.detail ? ' — ' + esc(r.detail) : ''), esc(ago(r.created_at)))).join('') : '<span style="font-size:13px;color:#6E7681">ما فيه نشاط مسجّل.</span>');
+      });
+    }
+  }
+  document.addEventListener('click', function (e) {
+    const d = e.target.closest('[data-detail]'); if (d) { openDetail(d.getAttribute('data-detail')); return; }
+    if (e.target.closest('[data-close]')) { const dd = e.target.closest('dialog'); if (dd) dd.close(); return; }
+    const sv = e.target.closest('#dt-save');
+    if (sv) {
+      sv.disabled = true;
+      D.run(function () { return Auth.request('/api/users/' + sv.dataset.id + '/note', { method: 'PATCH', body: { note: document.getElementById('dt-note').value } }); }).then(function (r) {
+        sv.disabled = false; if (r) { const p = D.byId(sv.dataset.id); if (p) p.note = r.note; sv.textContent = 'انحفظت ✓'; setTimeout(function () { sv.textContent = 'حفظ الملاحظة'; }, 1500); }
+      });
+    }
+  });
+
+  // ---- دعوة موظف (Owner) ----
+  async function openInvite() {
+    const pending = await D.run(function () { return Auth.request('/api/invites'); }) || [];
+    const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+    const link = (t) => base + 'login.html?invite=' + t;
+    const inp = 'min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #333943;background:#0F1215;color:#F2F3F5;font-size:14px;font-family:inherit';
+    const body = '<div style="padding:24px;display:flex;flex-direction:column;gap:16px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px">دعوة موظف</h2><button type="button" data-close style="' + gbtn + '">إغلاق</button></div>' +
+      '<p style="margin:0;font-size:13.5px;color:#9AA1AC;line-height:1.7">اكتب إيميله واختر رتبته. ينولّد رابط خاص بإيميله يشتغل مرة وحدة، وينرسل له بالإيميل إذا الإيميلات مفعّلة في السيرفر.</p>' +
+      '<form id="inv-form" style="display:flex;flex-wrap:wrap;gap:10px"><input id="inv-email" type="email" dir="ltr" required placeholder="name@example.com" style="flex:1 1 220px;' + inp + '"><select id="inv-role" style="' + inp + '"><option value="employee">موظف</option><option value="moderator">مشرف</option><option value="admin">أدمن</option></select><button type="submit" style="min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer">إنشاء الدعوة</button></form>' +
+      '<div id="inv-out"></div>' +
+      sec('دعوات لم تُستخدم (' + pending.length + ')', pending.length ? pending.map((i) => '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:#0F1215;border:1px solid #22262D;border-radius:10px"><span dir="ltr" style="flex:1;min-width:0;font-size:13.5px">' + esc(i.email) + '</span><span style="font-size:12px;color:#9AA1AC">' + esc(Auth.roleLabel(i.role)) + '</span><button type="button" data-copy="' + esc(link(i.token)) + '" style="' + gbtn + ';min-height:36px">نسخ الرابط</button><button type="button" data-inv-del="' + i.id + '" style="' + gbtn + ';min-height:36px;color:#FF8A8A;border-color:#4A2A2A">إلغاء</button></div>').join('') : '<span style="font-size:13px;color:#6E7681">ما فيه دعوات معلّقة.</span>') + '</div>';
+    ppDlg('inv-dialog', body);
+  }
+  document.getElementById('pp-invite').addEventListener('click', openInvite);
+  document.addEventListener('submit', async function (e) {
+    if (e.target.id !== 'inv-form') return;
+    e.preventDefault();
+    const r = await D.run(function () { return Auth.request('/api/invites', { method: 'POST', body: { email: document.getElementById('inv-email').value.trim(), role: document.getElementById('inv-role').value } }); });
+    if (!r) return;
+    const url = location.origin + location.pathname.replace(/[^/]*$/, '') + 'login.html?invite=' + r.token;
+    try { await navigator.clipboard.writeText(url); } catch (x) {}
+    await openInvite();
+    document.getElementById('inv-out').innerHTML = '<p style="margin:0;padding:10px 12px;border-radius:10px;background:#1B2410;border:1px solid #3A4A1C;color:#D7F79A;font-size:13.5px;line-height:1.7">تم إنشاء الدعوة ونسخنا الرابط. أرسله للموظف:<br><span dir="ltr" class="mono" style="word-break:break-all">' + esc(url) + '</span></p>';
+  });
+  document.addEventListener('click', async function (e) {
+    const c = e.target.closest('[data-copy]');
+    if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'تم النسخ ✓'; } catch (x) { D.notify('انسخ الرابط يدويًا.'); } return; }
+    const x = e.target.closest('[data-inv-del]');
+    if (x) { await D.run(function () { return Auth.request('/api/invites/' + x.dataset.invDel, { method: 'DELETE' }); }); openInvite(); }
+  });
 
   // إدارة الرتب: Owner بس. يعيّن أدمن / مشرف / موظف لأي حساب مسجّل.
   function renderRoleManager() {
@@ -566,10 +710,10 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     const t = D.tasks.find((x) => String(x.id) === b.getAttribute('data-edit-task'));
     if (!t) return;
     setDialogMode(t);
-    document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة للجميع (بدون مسؤول)</option>' + D.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
+    document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة للجميع (بدون مسؤول)</option>' + D.people.filter((p) => p.isActive !== false).map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
     document.getElementById('nt-title').value = t.title;
     fillProject(t.project);
-    document.getElementById('nt-assignee2').innerHTML = '<option value="">بدون مسؤول ثاني</option>' + D.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
+    document.getElementById('nt-assignee2').innerHTML = '<option value="">بدون مسؤول ثاني</option>' + D.people.filter((p) => p.isActive !== false).map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
     document.getElementById('nt-assignee').value = t.assignee || '';
     document.getElementById('nt-assignee2').value = t.assignee2 || '';
     document.getElementById('nt-due').value = /^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? t.due : '';
@@ -580,8 +724,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   newBtn.addEventListener('click', function () {
     if (!isOwner) return;
     setDialogMode(null);
-    document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة للجميع (بدون مسؤول)</option>' + D.people.map((p) => '<option value="' + p.id + '">' + p.name + ' (' + p.title + ')</option>').join('');
-    document.getElementById('nt-assignee2').innerHTML = '<option value="">بدون مسؤول ثاني</option>' + D.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
+    document.getElementById('nt-assignee').innerHTML = '<option value="">مفتوحة للجميع (بدون مسؤول)</option>' + D.people.filter((p) => p.isActive !== false).map((p) => '<option value="' + p.id + '">' + p.name + ' (' + p.title + ')</option>').join('');
+    document.getElementById('nt-assignee2').innerHTML = '<option value="">بدون مسؤول ثاني</option>' + D.people.filter((p) => p.isActive !== false).map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
     fillProject('');
     if (state.assignee) document.getElementById('nt-assignee').value = state.assignee;
     document.getElementById('nt-err').style.display = 'none';

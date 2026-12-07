@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""
+    SITE_URL: str = "https://shafra-taupe.vercel.app"  # لروابط الدعوات في الإيميل
     NOTIFY_EMAIL: str = ""  # يوصله إيميل عند كل طلب جديد من صفحة تواصل
 
     @property
