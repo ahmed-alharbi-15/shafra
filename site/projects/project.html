@@ -291,7 +291,9 @@
   const tagsHtml = P.tags.map((t) => '<span style="font-size: 13px; padding: 4px 12px; border-radius: 99px; background: #1E2228; color: #C9CED6">' + t + '</span>').join('');
   document.getElementById('p-tags').innerHTML = tagsHtml + (P.personal ? '<span style="font-size: 13px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--accent); color: var(--accent)">مشروع شخصي</span>' : '');
 
-  document.getElementById('p-title').textContent = P.title;
+  const TITLE_LOGOS = { 'سفرة': 'https://res.cloudinary.com/dqe6mmkzz/image/upload/v1795367026/logo_search.png', 'وفر': 'https://res.cloudinary.com/dqe6mmkzz/image/upload/v1796749877/wafr-logo.svg' };
+  const pt = document.getElementById('p-title');
+  if (TITLE_LOGOS[P.title]) { pt.textContent = ''; const li = document.createElement('img'); li.src = TITLE_LOGOS[P.title]; li.alt = P.title; li.style.cssText = 'display:block;height:clamp(56px,8vw,96px);width:auto;max-width:100%'; pt.appendChild(li); } else pt.textContent = P.title;
   document.getElementById('p-summary').textContent = P.summary;
   document.getElementById('p-meta-type').textContent = P.meta.type;
   document.getElementById('p-meta-audience').textContent = P.meta.audience;
