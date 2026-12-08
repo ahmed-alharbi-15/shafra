@@ -386,7 +386,7 @@
           <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">مدة الاشتراك
             <select id="ob-period" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box"><option value="monthly">شهري</option><option value="yearly">سنوي</option><option value="once">مرة وحدة</option></select>
           </label>
-          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">تاريخ أول دفعة / آخر تجديد (اختياري)
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">تاريخ التجديد القادم (اختياري)
             <input id="ob-date" type="date" dir="ltr" style="color-scheme: dark; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box">
           </label>
           <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">ملاحظة (اختياري)
@@ -913,13 +913,17 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   function today() { var n = new Date(); n.setHours(0, 0, 0, 0); return n; }
   function parse(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function clampDay(y, m, d) { return new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate())); }
-  // التجديد القادم يحسب من التاريخ المدخل: شهري = نفس اليوم كل شهر، سنوي = نفس اليوم والشهر كل سنة
+  // التاريخ المدخل هو تاريخ التجديد القادم نفسه (يظهر زي ما كتبته). لو فات، نجيب التجديد اللي بعده: شهري +شهر، سنوي +سنة
   function nextDate(o) {
     if (!o.renew_date) return null;
     var base = parse(o.renew_date), t = today();
-    if (o.period === 'once') return base;
-    if (o.period === 'monthly') { var d = clampDay(t.getFullYear(), t.getMonth(), base.getDate()); if (d < t) d = clampDay(t.getFullYear(), t.getMonth() + 1, base.getDate()); return d; }
-    var y = clampDay(t.getFullYear(), base.getMonth(), base.getDate()); if (y < t) y = clampDay(t.getFullYear() + 1, base.getMonth(), base.getDate()); return y;
+    if (o.period === 'once' || base >= t) return base;
+    var d = base, k = 0;
+    while (d < t && k < 1200) {
+      k++;
+      d = o.period === 'monthly' ? clampDay(base.getFullYear(), base.getMonth() + k, base.getDate()) : clampDay(base.getFullYear() + k, base.getMonth(), base.getDate());
+    }
+    return d;
   }
   function daysTo(d) { return Math.round((d - today()) / 86400000); }
   function human(n) { if (n < 0) return 'متأخر ' + (-n) + ' يوم'; if (n === 0) return 'اليوم'; if (n === 1) return 'بكرا'; if (n < 31) return 'باقي ' + n + ' يوم'; if (n < 365) return 'باقي ' + Math.round(n / 30) + ' شهر'; return 'باقي ' + (Math.round(n / 36.5) / 10) + ' سنة'; }
@@ -929,8 +933,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   var err = document.getElementById('ob-err'), submit = document.getElementById('ob-submit'), cancel = document.getElementById('ob-cancel'), hint = document.getElementById('ob-hint');
   function showErr(m) { err.textContent = m; err.style.display = m ? 'block' : 'none'; }
   function updHint() {
-    var p = f.period.value, h = p === 'monthly' ? 'شهري: يتجدد كل شهر بنفس يوم هالتاريخ.' : p === 'yearly' ? 'سنوي: يتجدد كل سنة بنفس اليوم والشهر.' : 'مرة وحدة: هذا تاريخ الدفع أو الاستحقاق.';
-    if (f.date.value) { var n = nextDate({ renew_date: f.date.value, period: p }); h += ' — ' + (p === 'once' ? 'الاستحقاق' : 'التجديد القادم') + ': ' + fmtDate(n) + ' (' + human(daysTo(n)) + ')'; }
+    var p = f.period.value, h = p === 'monthly' ? 'شهري: يتجدد كل شهر بنفس اليوم بعد هالتاريخ.' : p === 'yearly' ? 'سنوي: يتجدد كل سنة بنفس اليوم والشهر بعد هالتاريخ.' : 'مرة وحدة: هذا تاريخ الدفع أو الاستحقاق.';
+    if (f.date.value) { var n = nextDate({ renew_date: f.date.value, period: p }), past = p !== 'once' && parse(f.date.value) < today(); h += ' — ' + (p === 'once' ? 'الاستحقاق' : 'التجديد القادم') + ': ' + fmtDate(n) + ' (' + human(daysTo(n)) + ')' + (past ? ' · التاريخ اللي كتبته فات فحسبنا التجديد اللي بعده' : ''); }
     hint.textContent = h;
   }
   f.period.addEventListener('change', updHint); f.date.addEventListener('input', updHint);
