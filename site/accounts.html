@@ -130,6 +130,7 @@
       <button type="button" role="tab" class="acc-tab" data-acc-tab="overview" id="overview-tab">نظرة عامة</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="requests-admin" id="requests-tab">طلبات العملاء</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="income-admin" id="income-tab">الحسابات والدخل</button>
+      <button type="button" role="tab" class="acc-tab" data-acc-tab="obligations-admin" id="obligations-tab">الالتزامات</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="works-admin" id="works-tab">الأعمال المعروضة</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="activity-admin" id="activity-tab">سجل النشاط</button>
     </div>
@@ -364,6 +365,53 @@
       <div class="rq-panel">
         <div id="req-list" class="rq-list"></div>
         <div id="req-detail" class="rq-detail"></div>
+      </div>
+    </section>
+    <section id="obligations-admin" aria-labelledby="obligations-h" style="display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> للأونر بس</p>
+        <h2 id="obligations-h" style="margin: 0; font-size: 22px; font-weight: 700">التزامات الشركة</h2>
+      </div>
+      <div id="ob-tiles" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px"></div>
+      <form id="ob-form" style="padding: 22px; background: #15181D; border: 1px solid #262A31; border-radius: 16px; display: flex; flex-direction: column; gap: 16px">
+        <h3 id="ob-heading" style="margin: 0; font-size: 18px; font-weight: 600">إضافة التزام</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">الاسم
+            <input id="ob-name" type="text" maxlength="200" placeholder="مثلاً: دومين، استضافة Render" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">السعر (ريال)
+            <input id="ob-amount" type="text" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="0" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">مدة الاشتراك
+            <select id="ob-period" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box"><option value="monthly">شهري</option><option value="yearly">سنوي</option><option value="once">مرة وحدة</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">تاريخ التجديد (اختياري)
+            <input id="ob-date" type="date" dir="ltr" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">ملاحظة (اختياري)
+            <input id="ob-note" type="text" maxlength="300" placeholder="مثلاً: يتجدد تلقائي" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box">
+          </label>
+          <div style="display: flex; gap: 8px; align-items: end">
+            <button type="submit" id="ob-submit" style="flex: 1; min-height: 44px; padding: 0 20px; border-radius: 10px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 15px; font-family: inherit; cursor: pointer">إضافة</button>
+            <button type="button" id="ob-cancel" style="display: none; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 14px; font-family: inherit; cursor: pointer">إلغاء</button>
+          </div>
+        </div>
+        <p id="ob-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px"></p>
+      </form>
+      <div style="background: #15181D; border: 1px solid #262A31; border-radius: 16px; overflow: hidden">
+        <div style="overflow-x: auto">
+          <table style="width: 100%; border-collapse: collapse; font-size: 15px">
+            <thead><tr style="color: #9AA1AC; font-size: 13px; text-align: right">
+              <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">الالتزام</th>
+              <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">السعر</th>
+              <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">المدة</th>
+              <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">التجديد</th>
+              <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31; width: 130px"></th>
+            </tr></thead>
+            <tbody id="ob-rows"></tbody>
+          </table>
+        </div>
+        <p id="ob-empty" style="display: none; margin: 0; padding: 28px 20px; text-align: center; color: #9AA1AC">ما فيه التزامات للحين. أضف أول التزام من الفورم فوق.</p>
       </div>
     </section>
     <section id="activity-admin" aria-labelledby="activity-h" style="display: flex; flex-direction: column; gap: 12px">
@@ -863,19 +911,84 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   });
 })();
 </script>
+<script>
+/* التزامات الشركة — الأونر بس (السيرفر يتحقق من الرتبة) */
+(function () {
+  var box = document.getElementById('obligations-admin');
+  var me = Auth.current();
+  if (!box || !me || !Auth.can('viewObligations', me)) return;
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function num(n) { return (Math.round(n * 100) / 100).toLocaleString('en-US'); }
+  var PL = { monthly: 'شهري', yearly: 'سنوي', once: 'مرة وحدة' };
+  var list = [], editId = null, delId = null;
+  var f = { name: document.getElementById('ob-name'), amount: document.getElementById('ob-amount'), period: document.getElementById('ob-period'), date: document.getElementById('ob-date'), note: document.getElementById('ob-note') };
+  var err = document.getElementById('ob-err'), submit = document.getElementById('ob-submit'), cancel = document.getElementById('ob-cancel');
+  function showErr(m) { err.textContent = m; err.style.display = m ? 'block' : 'none'; }
+  function reset() { editId = null; f.name.value = ''; f.amount.value = ''; f.period.value = 'monthly'; f.date.value = ''; f.note.value = ''; submit.textContent = 'إضافة'; cancel.style.display = 'none'; document.getElementById('ob-heading').textContent = 'إضافة التزام'; showErr(''); }
+  function daysLeft(d) { if (!d) return null; var t = new Date(d + 'T00:00:00'); var n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((t - n) / 86400000); }
+  function render() {
+    var mo = 0, yr = 0, once = 0;
+    list.forEach(function (o) { if (o.period === 'monthly') { mo += o.amount; yr += o.amount * 12; } else if (o.period === 'yearly') { mo += o.amount / 12; yr += o.amount; } else once += o.amount; });
+    function tile(l, v, c) { return '<div style="background:#15181D;border:1px solid #262A31;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:#9AA1AC">' + l + '</span><span class="mono" style="font-size:22px;color:' + (c || '#F2F3F5') + '">' + v + ' <span style="font-size:12px;color:#9AA1AC">ر.س</span></span></div>'; }
+    document.getElementById('ob-tiles').innerHTML = tile('إجمالي شهري (تقريبًا)', num(mo), 'var(--accent)') + tile('إجمالي سنوي', num(yr)) + (once ? tile('دفعات مرة وحدة', num(once)) : '') + '<div style="background:#15181D;border:1px solid #262A31;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:#9AA1AC">عدد الالتزامات</span><span class="mono" style="font-size:22px">' + list.length + '</span></div>';
+    document.getElementById('ob-empty').style.display = list.length ? 'none' : 'block';
+    var td = 'padding:14px 20px;border-bottom:1px solid #1E2228;vertical-align:middle';
+    document.getElementById('ob-rows').innerHTML = list.map(function (o) {
+      var d = daysLeft(o.renew_date), dt = '—';
+      if (o.renew_date) { dt = '<span class="mono" dir="ltr">' + esc(o.renew_date) + '</span>'; if (d != null && o.period !== 'once') dt += ' <span style="font-size:12px;color:' + (d <= 14 ? '#FFB547' : '#9AA1AC') + '">' + (d < 0 ? 'متأخر ' + (-d) + ' يوم' : d === 0 ? 'اليوم' : 'باقي ' + d + ' يوم') + '</span>'; }
+      var b = 'min-height:38px;padding:0 12px;border-radius:8px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-size:13px;font-family:inherit;cursor:pointer';
+      return '<tr><td style="' + td + '"><div style="font-weight:600">' + esc(o.name) + '</div>' + (o.note ? '<div style="font-size:12.5px;color:#9AA1AC;margin-top:2px">' + esc(o.note) + '</div>' : '') + '</td>' +
+        '<td class="mono" style="' + td + '">' + num(o.amount) + ' <span style="font-size:12px;color:#9AA1AC">ر.س</span></td>' +
+        '<td style="' + td + '">' + (PL[o.period] || esc(o.period)) + '</td><td style="' + td + '">' + dt + '</td>' +
+        '<td style="' + td + '"><div style="display:flex;gap:6px"><button type="button" data-edit="' + o.id + '" style="' + b + '">تعديل</button><button type="button" data-del="' + o.id + '" style="' + b + (delId === o.id ? ';border-color:#FF6B6B;color:#FF6B6B' : '') + '">' + (delId === o.id ? 'تأكيد الحذف؟' : 'حذف') + '</button></div></td></tr>';
+    }).join('');
+  }
+  function load() { return Auth.request('/api/obligations').then(function (r) { list = r || []; render(); }).catch(function (e) { showErr(e.message || 'ما قدرنا نجيب الالتزامات.'); }); }
+  document.getElementById('ob-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var amount = parseFloat(String(f.amount.value).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/,/g, '').trim());
+    if (!f.name.value.trim() || !(amount > 0)) { showErr('اكتب اسم الالتزام وسعر أكبر من صفر.'); return; }
+    var body = { name: f.name.value.trim(), amount: amount, period: f.period.value, renew_date: f.date.value || null, note: f.note.value.trim() };
+    submit.disabled = true;
+    Auth.request(editId ? '/api/obligations/' + editId : '/api/obligations', { method: editId ? 'PATCH' : 'POST', body: body })
+      .then(function () { reset(); return load(); }).catch(function (x) { showErr(x.message); }).then(function () { submit.disabled = false; });
+  });
+  cancel.addEventListener('click', reset);
+  document.getElementById('ob-rows').addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.edit) {
+      var o = list.filter(function (x) { return String(x.id) === t.dataset.edit; })[0]; if (!o) return;
+      editId = o.id; f.name.value = o.name; f.amount.value = o.amount; f.period.value = o.period; f.date.value = o.renew_date || ''; f.note.value = o.note || '';
+      submit.textContent = 'حفظ التعديل'; cancel.style.display = ''; document.getElementById('ob-heading').textContent = 'تعديل التزام'; f.name.focus();
+      document.getElementById('ob-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else if (t.dataset.del) {
+      var id = parseInt(t.dataset.del, 10);
+      if (delId !== id) { delId = id; render(); setTimeout(function () { if (delId === id) { delId = null; render(); } }, 4000); return; }
+      delId = null;
+      Auth.request('/api/obligations/' + id, { method: 'DELETE' }).then(function () { if (editId === id) reset(); return load(); }).catch(function (x) { showErr(x.message); });
+    }
+  });
+  load();
+})();
+</script>
 <script src="js/transition.js"></script>
 <script src="js/loading.js"></script>
 <script>
 /* أقسام الإدارة: قسم واحد يظهر كل مرة (الرابط #requests-admin الخ يفتح القسم المطلوب) */
 (function () {
-  var IDS = ['overview', 'income-admin', 'requests-admin', 'works-admin', 'activity-admin'];
+  var IDS = ['overview', 'income-admin', 'requests-admin', 'obligations-admin', 'works-admin', 'activity-admin'];
   var lite = !(Auth.current() && Auth.can('viewAccounts', Auth.current()));
   if (lite) { // موظف/مشرف: قسم الطلبات بس
     IDS = ['requests-admin'];
     document.querySelectorAll('[data-acc-tab]').forEach(function (t) { if (t.getAttribute('data-acc-tab') !== 'requests-admin') t.style.display = 'none'; });
     document.querySelectorAll('.acc-tabs').forEach(function (t) { t.style.display = 'none'; });
     var g = document.querySelectorAll('[data-portal-sidebar] nav p'); if (g[1]) g[1].textContent = 'العملاء';
-    ['overview', 'income-admin', 'works-admin', 'activity-admin'].forEach(function (i) { var el = document.getElementById(i); if (el) el.remove(); });
+    ['overview', 'income-admin', 'obligations-admin', 'works-admin', 'activity-admin'].forEach(function (i) { var el = document.getElementById(i); if (el) el.remove(); });
+  }
+  if (!(Auth.current() && Auth.can('viewObligations', Auth.current()))) { // الالتزامات للأونر بس
+    IDS = IDS.filter(function (i) { return i !== 'obligations-admin'; });
+    document.querySelectorAll('[data-acc-tab="obligations-admin"]').forEach(function (t) { t.remove(); });
+    var ob = document.getElementById('obligations-admin'); if (ob) ob.remove();
   }
   var tabs = document.querySelectorAll('[data-acc-tab]');
   var nav = document.querySelectorAll('a[data-acc-tab]');

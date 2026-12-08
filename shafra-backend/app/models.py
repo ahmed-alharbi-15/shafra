@@ -75,6 +75,20 @@ class TaskItem(Base):
     task: Mapped[Task] = relationship(back_populates="items")
 
 
+class Obligation(Base):
+    """التزام على الشركة (اشتراك/دومين/استضافة...) — للأونر بس"""
+
+    __tablename__ = "obligations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    amount: Mapped[float] = mapped_column(Float)
+    period: Mapped[str] = mapped_column(String(10), default="monthly")  # monthly | yearly | once
+    renew_date: Mapped[date | None] = mapped_column(Date, nullable=True)  # تاريخ التجديد/الاستحقاق
+    note: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Income(Base):
     """دفعة دخل في صفحة الحسابات"""
 

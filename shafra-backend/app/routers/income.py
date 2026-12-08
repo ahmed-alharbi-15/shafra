@@ -3,8 +3,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Income, User
-from ..schemas import IncomeIn, IncomeOut, IncomeUpdate
+from ..models import Income, Obligation, User
+from ..schemas import IncomeIn, IncomeOut, IncomeUpdate, ObligationIn, ObligationOut, ObligationUpdate
 from ..security import require
 from ..serializers import log_activity
 
@@ -52,4 +52,50 @@ def delete_income(entry_id: int, user: User = Depends(require("viewAccounts")), 
         raise HTTPException(status_code=404, detail="الدفعة غير موجودة.")
     log_activity(db, user, "حذف دفعة", f"{entry.name} — {entry.amount:g} ر.س")
     db.delete(entry)
+    db.commit()
+
+
+
+# ---------- التزامات الشركة (الأونر بس) ----------
+obligations_router = APIRouter(prefix="/api/obligations", tags=["Obligations"])
+
+
+@obligations_router.get("", response_model=list[ObligationOut])
+def list_obligations(_: User = Depends(require("viewObligations")), db: Session = Depends(get_db)):
+    return db.scalars(select(Obligation).order_by(Obligation.created_at, Obligation.id)).all()
+
+
+@obligations_router.post("", response_model=ObligationOut, status_code=201)
+def add_obligation(data: ObligationIn, user: User = Depends(require("viewObligations")), db: Session = Depends(get_db)):
+    ob = Obligation(name=data.name.strip(), amount=data.amount, period=data.period,
+                    renew_date=data.renew_date, note=data.note.strip())
+    db.add(ob)
+    log_activity(db, user, "التزام جديد", f"{ob.name} — {ob.amount:g} ر.س")
+    db.commit()
+    db.refresh(ob)
+    return ob
+
+
+@obligations_router.patch("/{ob_id}", response_model=ObligationOut)
+def update_obligation(ob_id: int, data: ObligationUpdate, user: User = Depends(require("viewObligations")), db: Session = Depends(get_db)):
+    ob = db.get(Obligation, ob_id)
+    if not ob:
+        raise HTTPException(status_code=404, detail="الالتزام غير موجود.")
+    for field, value in data.model_dump(exclude_unset=True).items():
+        if value is None and field != "renew_date":
+            continue
+        setattr(ob, field, value.strip() if isinstance(value, str) else value)
+    log_activity(db, user, "تعديل التزام", f"{ob.name} — {ob.amount:g} ر.س")
+    db.commit()
+    db.refresh(ob)
+    return ob
+
+
+@obligations_router.delete("/{ob_id}", status_code=204)
+def delete_obligation(ob_id: int, user: User = Depends(require("viewObligations")), db: Session = Depends(get_db)):
+    ob = db.get(Obligation, ob_id)
+    if not ob:
+        raise HTTPException(status_code=404, detail="الالتزام غير موجود.")
+    log_activity(db, user, "حذف التزام", f"{ob.name} — {ob.amount:g} ر.س")
+    db.delete(ob)
     db.commit()

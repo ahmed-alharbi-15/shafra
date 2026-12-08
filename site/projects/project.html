@@ -307,13 +307,34 @@
     urlLink.textContent = P.meta.url.replace(/^https?:\/\//, '').replace(/\/$/, '') + ' ↗';
   }
 
+  /* تكبير الصور: ضغطة تفتح الصورة بحجم كبير، ضغطة ثانية أو Esc تقفلها */
+  const lb = document.createElement('div');
+  lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'عرض الصورة');
+  lb.style.cssText = 'position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(8,10,12,.92);cursor:zoom-out';
+  const lbImg = document.createElement('img');
+  lbImg.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.6)';
+  const lbX = document.createElement('button');
+  lbX.type = 'button'; lbX.textContent = '✕'; lbX.setAttribute('aria-label', 'إغلاق');
+  lbX.style.cssText = 'position:absolute;top:16px;left:16px;width:48px;height:48px;border-radius:50%;border:1px solid #333943;background:#15181D;color:#F2F3F5;font-size:20px;cursor:pointer';
+  lb.appendChild(lbImg); lb.appendChild(lbX); document.body.appendChild(lb);
+  let lbFrom = null;
+  function closeZoom() { lb.style.display = 'none'; document.body.style.overflow = ''; if (lbFrom) { lbFrom.focus(); lbFrom = null; } }
+  function openZoom(img) { lbFrom = img; lbImg.src = img.currentSrc || img.src; lbImg.alt = img.alt; lb.style.display = 'flex'; document.body.style.overflow = 'hidden'; lbX.focus(); }
+  lb.addEventListener('click', closeZoom);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && lb.style.display !== 'none') closeZoom(); });
+  function makeZoomable(img) {
+    img.style.cursor = 'zoom-in'; img.tabIndex = 0; img.setAttribute('role', 'button'); img.setAttribute('aria-label', 'تكبير الصورة: ' + (img.alt || ''));
+    img.addEventListener('click', function () { openZoom(img); });
+    img.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openZoom(img); } });
+  }
+
   const heroMock = document.getElementById('p-hero-mock');
   heroMock.innerHTML = HERO_MOCKS[P.kind] || HERO_MOCKS.site;
   if (P.heroImage) {
     const img = new Image();
     img.alt = P.title; img.loading = 'eager';
     img.style.cssText = 'display:block;width:100%;height:auto;border-radius:14px;border:1px solid #262A31';
-    img.onload = function () { heroMock.innerHTML = ''; heroMock.appendChild(img); };
+    img.onload = function () { heroMock.innerHTML = ''; heroMock.appendChild(img); makeZoomable(img); };
     img.src = '../' + P.heroImage;
   }
   const note = document.getElementById('p-hero-note');
@@ -346,7 +367,7 @@
     const wrap = document.createElement('div');
     wrap.className = 'hov-card'; wrap.style.cssText = 'aspect-ratio:4/3;border-radius:16px;overflow:hidden';
     wrap.style.display = 'none'; wrap.appendChild(img); galEl.appendChild(wrap);
-    img.onload = function () { wrap.style.display = ''; galSection.style.display = ''; };
+    img.onload = function () { wrap.style.display = ''; galSection.style.display = ''; makeZoomable(img); };
     img.onerror = function () { wrap.remove(); };
     img.src = '../' + g.src;
   });

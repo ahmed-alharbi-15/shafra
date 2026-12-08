@@ -6,6 +6,7 @@
   const isStaff = Auth.isStaff(me);
   const canAcc = Auth.can('viewAccounts', me);
   const canReq = Auth.can('viewRequests', me);
+  const canOb = Auth.can('viewObligations', me);
 
   const prof = document.querySelector('a[aria-label="ملفي الشخصي"]');
   if (prof) {
@@ -26,6 +27,7 @@
     requests: '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>',
     money: '<rect x="2.5" y="6" width="19" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6 9.5v5M18 9.5v5"></path>',
     works: '<rect x="3" y="4" width="18" height="14" rx="2"></rect><path d="M8 21h8M12 18v3"></path>',
+    obligations: '<rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M9 8h6M9 12h6M9 16h4"></path>',
     activity: '<path d="M3 12h4l3-8 4 16 3-8h4"></path>',
     user: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-4 4-6 8-6s7 2 8 6"></path>'
   };
@@ -38,6 +40,7 @@
     { k: 'overview', label: 'نظرة عامة', href: 'accounts.html#overview', tab: 'overview', need: canAcc },
     { k: 'requests', label: 'طلبات العملاء', href: 'accounts.html#requests-admin', tab: 'requests-admin', count: 'count-requests', need: canReq },
     { k: 'money', label: 'الحسابات والدخل', href: 'accounts.html#income-admin', tab: 'income-admin', count: 'count-money', need: canAcc },
+    { k: 'obligations', label: 'الالتزامات', href: 'accounts.html#obligations-admin', tab: 'obligations-admin', need: canOb },
     { k: 'works', label: 'الأعمال المعروضة', href: 'accounts.html#works-admin', tab: 'works-admin', need: canAcc },
     { k: 'activity', label: 'سجل النشاط', href: 'accounts.html#activity-admin', tab: 'activity-admin', need: canAcc }
   ];
@@ -74,7 +77,7 @@
     const h = location.hash.slice(1);
     let k = '';
     if (page === 'team') k = h === 'people' ? 'people' : h === 'chat' ? 'chat' : 'tasks';
-    else if (page === 'accounts') k = { 'overview': 'overview', 'requests-admin': 'requests', 'income-admin': 'money', 'works-admin': 'works', 'activity-admin': 'activity' }[h] || (canAcc ? 'overview' : 'requests');
+    else if (page === 'accounts') k = { 'overview': 'overview', 'requests-admin': 'requests', 'income-admin': 'money', 'obligations-admin': 'obligations', 'works-admin': 'works', 'activity-admin': 'activity' }[h] || (canAcc ? 'overview' : 'requests');
     else if (page === 'profile') k = 'profile';
     document.querySelectorAll('[data-nav]').forEach(function (a) {
       if (a.getAttribute('data-nav') === k) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');

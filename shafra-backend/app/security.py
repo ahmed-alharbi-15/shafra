@@ -25,6 +25,7 @@ PERMS = {
     "assignTask": ("owner", "admin", "moderator"),
     "deleteTask": ("owner", "admin", "moderator"),
     "claimTask": ("owner", "admin", "moderator", "employee"),
+    "viewObligations": ("owner",),  # التزامات الشركة: الأونر بس
     "seePhones": ("owner",),
     "manageRoles": ("owner",),
 }

@@ -236,6 +236,38 @@ class IncomeOut(BaseModel):
     created_at: datetime
 
 
+# ---------- Obligations ----------
+Period = Literal["monthly", "yearly", "once"]
+
+
+class ObligationIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    amount: float = Field(gt=0)
+    period: Period = "monthly"
+    renew_date: date | None = None
+    note: str = Field(default="", max_length=300)
+
+
+class ObligationUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    amount: float | None = Field(default=None, gt=0)
+    period: Period | None = None
+    renew_date: date | None = None
+    note: str | None = Field(default=None, max_length=300)
+
+
+class ObligationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    amount: float
+    period: str
+    renew_date: date | None = None
+    note: str = ""
+    created_at: datetime
+
+
 # ---------- Works ----------
 class WorkBase(BaseModel):
     title: str = Field(min_length=1, max_length=200)
