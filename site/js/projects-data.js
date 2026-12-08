@@ -59,7 +59,7 @@ const ProjectsData = [
   },
   {
     id: 'wafr',
-    personal: true,
+    personal: false,
     filterCats: 'dash',
     kind: 'dash',
     tags: ['داشبورد'],

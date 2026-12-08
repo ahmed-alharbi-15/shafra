@@ -373,6 +373,7 @@
         <h2 id="obligations-h" style="margin: 0; font-size: 22px; font-weight: 700">التزامات الشركة</h2>
       </div>
       <div id="ob-tiles" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px"></div>
+      <div id="ob-soon" style="display: none"></div>
       <form id="ob-form" style="padding: 22px; background: #15181D; border: 1px solid #262A31; border-radius: 16px; display: flex; flex-direction: column; gap: 16px">
         <h3 id="ob-heading" style="margin: 0; font-size: 18px; font-weight: 600">إضافة التزام</h3>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end">
@@ -385,8 +386,8 @@
           <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">مدة الاشتراك
             <select id="ob-period" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box"><option value="monthly">شهري</option><option value="yearly">سنوي</option><option value="once">مرة وحدة</option></select>
           </label>
-          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">تاريخ التجديد (اختياري)
-            <input id="ob-date" type="date" dir="ltr" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">تاريخ أول دفعة / آخر تجديد (اختياري)
+            <input id="ob-date" type="date" dir="ltr" style="color-scheme: dark; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box">
           </label>
           <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">ملاحظة (اختياري)
             <input id="ob-note" type="text" maxlength="300" placeholder="مثلاً: يتجدد تلقائي" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box">
@@ -396,23 +397,11 @@
             <button type="button" id="ob-cancel" style="display: none; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: transparent; color: #D7DBE1; font-size: 14px; font-family: inherit; cursor: pointer">إلغاء</button>
           </div>
         </div>
+        <p id="ob-hint" style="margin: 0; color: #9AA1AC; font-size: 13px"></p>
         <p id="ob-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px"></p>
       </form>
-      <div style="background: #15181D; border: 1px solid #262A31; border-radius: 16px; overflow: hidden">
-        <div style="overflow-x: auto">
-          <table style="width: 100%; border-collapse: collapse; font-size: 15px">
-            <thead><tr style="color: #9AA1AC; font-size: 13px; text-align: right">
-              <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">الالتزام</th>
-              <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">السعر</th>
-              <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">المدة</th>
-              <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31">التجديد</th>
-              <th scope="col" style="padding: 14px 20px; font-weight: 500; border-bottom: 1px solid #262A31; width: 130px"></th>
-            </tr></thead>
-            <tbody id="ob-rows"></tbody>
-          </table>
-        </div>
-        <p id="ob-empty" style="display: none; margin: 0; padding: 28px 20px; text-align: center; color: #9AA1AC">ما فيه التزامات للحين. أضف أول التزام من الفورم فوق.</p>
-      </div>
+      <div id="ob-groups" style="display: flex; flex-direction: column; gap: 28px"></div>
+      <p id="ob-empty" style="display: none; margin: 0; padding: 36px 20px; text-align: center; color: #9AA1AC; background: #15181D; border: 1px dashed #333943; border-radius: 16px">ما فيه التزامات للحين. أضف أول التزام من الفورم فوق.</p>
     </section>
     <section id="activity-admin" aria-labelledby="activity-h" style="display: flex; flex-direction: column; gap: 12px">
       <div style="display: flex; flex-direction: column; gap: 4px">
@@ -919,29 +908,66 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   if (!box || !me || !Auth.can('viewObligations', me)) return;
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function num(n) { return (Math.round(n * 100) / 100).toLocaleString('en-US'); }
-  var PL = { monthly: 'شهري', yearly: 'سنوي', once: 'مرة وحدة' };
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function fmtDate(d) { return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+  function today() { var n = new Date(); n.setHours(0, 0, 0, 0); return n; }
+  function parse(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function clampDay(y, m, d) { return new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate())); }
+  // التجديد القادم يحسب من التاريخ المدخل: شهري = نفس اليوم كل شهر، سنوي = نفس اليوم والشهر كل سنة
+  function nextDate(o) {
+    if (!o.renew_date) return null;
+    var base = parse(o.renew_date), t = today();
+    if (o.period === 'once') return base;
+    if (o.period === 'monthly') { var d = clampDay(t.getFullYear(), t.getMonth(), base.getDate()); if (d < t) d = clampDay(t.getFullYear(), t.getMonth() + 1, base.getDate()); return d; }
+    var y = clampDay(t.getFullYear(), base.getMonth(), base.getDate()); if (y < t) y = clampDay(t.getFullYear() + 1, base.getMonth(), base.getDate()); return y;
+  }
+  function daysTo(d) { return Math.round((d - today()) / 86400000); }
+  function human(n) { if (n < 0) return 'متأخر ' + (-n) + ' يوم'; if (n === 0) return 'اليوم'; if (n === 1) return 'بكرا'; if (n < 31) return 'باقي ' + n + ' يوم'; if (n < 365) return 'باقي ' + Math.round(n / 30) + ' شهر'; return 'باقي ' + (Math.round(n / 36.5) / 10) + ' سنة'; }
+  function tone(n) { return n < 0 ? ['#FF6B6B', 'rgba(255,107,107,.12)'] : n <= 7 ? ['#FF9F43', 'rgba(255,159,67,.12)'] : n <= 30 ? ['#FFD166', 'rgba(255,209,102,.10)'] : ['#9AA1AC', 'rgba(154,161,172,.10)']; }
   var list = [], editId = null, delId = null;
   var f = { name: document.getElementById('ob-name'), amount: document.getElementById('ob-amount'), period: document.getElementById('ob-period'), date: document.getElementById('ob-date'), note: document.getElementById('ob-note') };
-  var err = document.getElementById('ob-err'), submit = document.getElementById('ob-submit'), cancel = document.getElementById('ob-cancel');
+  var err = document.getElementById('ob-err'), submit = document.getElementById('ob-submit'), cancel = document.getElementById('ob-cancel'), hint = document.getElementById('ob-hint');
   function showErr(m) { err.textContent = m; err.style.display = m ? 'block' : 'none'; }
-  function reset() { editId = null; f.name.value = ''; f.amount.value = ''; f.period.value = 'monthly'; f.date.value = ''; f.note.value = ''; submit.textContent = 'إضافة'; cancel.style.display = 'none'; document.getElementById('ob-heading').textContent = 'إضافة التزام'; showErr(''); }
-  function daysLeft(d) { if (!d) return null; var t = new Date(d + 'T00:00:00'); var n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((t - n) / 86400000); }
+  function updHint() {
+    var p = f.period.value, h = p === 'monthly' ? 'شهري: يتجدد كل شهر بنفس يوم هالتاريخ.' : p === 'yearly' ? 'سنوي: يتجدد كل سنة بنفس اليوم والشهر.' : 'مرة وحدة: هذا تاريخ الدفع أو الاستحقاق.';
+    if (f.date.value) { var n = nextDate({ renew_date: f.date.value, period: p }); h += ' — ' + (p === 'once' ? 'الاستحقاق' : 'التجديد القادم') + ': ' + fmtDate(n) + ' (' + human(daysTo(n)) + ')'; }
+    hint.textContent = h;
+  }
+  f.period.addEventListener('change', updHint); f.date.addEventListener('input', updHint);
+  function reset() { editId = null; f.name.value = ''; f.amount.value = ''; f.period.value = 'monthly'; f.date.value = ''; f.note.value = ''; submit.textContent = 'إضافة'; cancel.style.display = 'none'; document.getElementById('ob-heading').textContent = 'إضافة التزام'; showErr(''); updHint(); }
+  function tile(l, v, c, sub) { return '<div style="background:#15181D;border:1px solid #262A31;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:#9AA1AC">' + l + '</span><span class="mono" style="font-size:22px;color:' + (c || '#F2F3F5') + '">' + v + ' <span style="font-size:12px;color:#9AA1AC">ر.س</span></span>' + (sub ? '<span style="font-size:12px;color:#8C939E">' + sub + '</span>' : '') + '</div>'; }
+  function card(o) {
+    var nd = nextDate(o), n = nd ? daysTo(nd) : null, t = n == null ? null : tone(n);
+    var per = o.period === 'monthly' ? '/ شهر' : o.period === 'yearly' ? '/ سنة' : '';
+    var sub = o.period === 'yearly' ? '<span style="font-size:12.5px;color:#8C939E">≈ ' + num(o.amount / 12) + ' ر.س شهريًا</span>' : o.period === 'monthly' ? '<span style="font-size:12.5px;color:#8C939E">≈ ' + num(o.amount * 12) + ' ر.س سنويًا</span>' : '';
+    var date = nd ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:' + t[1] + '"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11.5px;color:#9AA1AC">' + (o.period === 'once' ? 'الاستحقاق' : 'التجديد القادم') + '</span><span style="font-size:14px;font-weight:600;color:#F2F3F5">' + fmtDate(nd) + '</span></div><span style="font-size:12.5px;font-weight:600;color:' + t[0] + '">' + human(n) + '</span></div>'
+      : '<div style="padding:10px 12px;border-radius:10px;background:rgba(154,161,172,.06);font-size:12.5px;color:#8C939E">ما انحدد تاريخ تجديد</div>';
+    var b = 'flex:1;min-height:40px;border-radius:9px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-size:13px;font-family:inherit;cursor:pointer';
+    var del = delId === o.id;
+    return '<article style="display:flex;flex-direction:column;gap:12px;padding:18px;background:#15181D;border:1px solid #262A31;border-radius:16px">' +
+      '<div style="display:flex;flex-direction:column;gap:3px"><h4 style="margin:0;font-size:16px;font-weight:600">' + esc(o.name) + '</h4>' + (o.note ? '<span style="font-size:12.5px;color:#9AA1AC">' + esc(o.note) + '</span>' : '') + '</div>' +
+      '<div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap"><span class="mono" style="font-size:28px;color:var(--accent)">' + num(o.amount) + '</span><span style="font-size:13px;color:#9AA1AC">ر.س ' + per + '</span></div>' + sub + date +
+      '<div style="display:flex;gap:8px;margin-top:2px"><button type="button" data-edit="' + o.id + '" style="' + b + '">تعديل</button><button type="button" data-del="' + o.id + '" style="' + b + (del ? ';border-color:#FF6B6B;color:#FF6B6B' : '') + '">' + (del ? 'تأكيد الحذف؟' : 'حذف') + '</button></div></article>';
+  }
+  function group(title, color, items, total, unit) {
+    if (!items.length) return '';
+    items = items.slice().sort(function (a, b) { var x = nextDate(a), y = nextDate(b); return x && y ? x - y : x ? -1 : y ? 1 : 0; });
+    return '<section style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid #22262D"><div style="display:flex;align-items:center;gap:10px"><span style="width:10px;height:10px;border-radius:50%;background:' + color + '"></span><h3 style="margin:0;font-size:18px;font-weight:700">' + title + '</h3><span style="font-size:13px;color:#9AA1AC">' + items.length + '</span></div>' +
+      '<span class="mono" style="font-size:15px;color:#D7DBE1">' + num(total) + ' <span style="font-size:12px;color:#9AA1AC">ر.س ' + unit + '</span></span></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px">' + items.map(card).join('') + '</div></section>';
+  }
   function render() {
-    var mo = 0, yr = 0, once = 0;
-    list.forEach(function (o) { if (o.period === 'monthly') { mo += o.amount; yr += o.amount * 12; } else if (o.period === 'yearly') { mo += o.amount / 12; yr += o.amount; } else once += o.amount; });
-    function tile(l, v, c) { return '<div style="background:#15181D;border:1px solid #262A31;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:#9AA1AC">' + l + '</span><span class="mono" style="font-size:22px;color:' + (c || '#F2F3F5') + '">' + v + ' <span style="font-size:12px;color:#9AA1AC">ر.س</span></span></div>'; }
-    document.getElementById('ob-tiles').innerHTML = tile('إجمالي شهري (تقريبًا)', num(mo), 'var(--accent)') + tile('إجمالي سنوي', num(yr)) + (once ? tile('دفعات مرة وحدة', num(once)) : '') + '<div style="background:#15181D;border:1px solid #262A31;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:#9AA1AC">عدد الالتزامات</span><span class="mono" style="font-size:22px">' + list.length + '</span></div>';
+    var M = list.filter(function (o) { return o.period === 'monthly'; }), Y = list.filter(function (o) { return o.period === 'yearly'; }), O = list.filter(function (o) { return o.period === 'once'; });
+    function sum(a) { return a.reduce(function (n, o) { return n + o.amount; }, 0); }
+    var mo = sum(M), yr = sum(Y), once = sum(O);
+    document.getElementById('ob-tiles').innerHTML = tile('الشهرية', num(mo), 'var(--accent)', M.length + ' اشتراك') + tile('السنوية', num(yr), '#F2F3F5', Y.length + ' اشتراك') +
+      tile('التكلفة الشهرية الفعلية', num(mo + yr / 12), '#F2F3F5', 'الشهري + السنوي ÷ 12') + tile('التكلفة السنوية', num(mo * 12 + yr), '#F2F3F5', 'الشهري × 12 + السنوي') + (O.length ? tile('مرة وحدة', num(once), '#F2F3F5', O.length + ' دفعة') : '');
+    var soon = list.map(function (o) { var d = nextDate(o); return d ? { o: o, d: d, n: daysTo(d) } : null; }).filter(function (x) { return x && x.n <= 14 && (x.n >= 0 || x.o.period === 'once'); }).sort(function (a, b) { return a.n - b.n; });
+    var se = document.getElementById('ob-soon');
+    se.style.display = soon.length ? 'flex' : 'none'; se.style.cssText += soon.length ? ';flex-direction:column;gap:8px;padding:14px 16px;border-radius:14px;background:rgba(255,181,71,.08);border:1px solid rgba(255,181,71,.3)' : '';
+    se.innerHTML = soon.length ? '<strong style="font-size:14px;color:#FFB547">قريب التجديد (خلال 14 يوم)</strong>' + soon.map(function (x) { return '<span style="font-size:13.5px;color:#E7EAEE">' + esc(x.o.name) + ' — <span class="mono">' + num(x.o.amount) + '</span> ر.س — ' + fmtDate(x.d) + ' (' + human(x.n) + ')</span>'; }).join('') : '';
+    document.getElementById('ob-groups').innerHTML = group('الاشتراكات الشهرية', 'var(--accent)', M, mo, 'شهريًا') + group('الاشتراكات السنوية', '#6AA8FF', Y, yr, 'سنويًا') + group('دفعات مرة وحدة', '#B58CFF', O, once, 'إجمالي');
     document.getElementById('ob-empty').style.display = list.length ? 'none' : 'block';
-    var td = 'padding:14px 20px;border-bottom:1px solid #1E2228;vertical-align:middle';
-    document.getElementById('ob-rows').innerHTML = list.map(function (o) {
-      var d = daysLeft(o.renew_date), dt = '—';
-      if (o.renew_date) { dt = '<span class="mono" dir="ltr">' + esc(o.renew_date) + '</span>'; if (d != null && o.period !== 'once') dt += ' <span style="font-size:12px;color:' + (d <= 14 ? '#FFB547' : '#9AA1AC') + '">' + (d < 0 ? 'متأخر ' + (-d) + ' يوم' : d === 0 ? 'اليوم' : 'باقي ' + d + ' يوم') + '</span>'; }
-      var b = 'min-height:38px;padding:0 12px;border-radius:8px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-size:13px;font-family:inherit;cursor:pointer';
-      return '<tr><td style="' + td + '"><div style="font-weight:600">' + esc(o.name) + '</div>' + (o.note ? '<div style="font-size:12.5px;color:#9AA1AC;margin-top:2px">' + esc(o.note) + '</div>' : '') + '</td>' +
-        '<td class="mono" style="' + td + '">' + num(o.amount) + ' <span style="font-size:12px;color:#9AA1AC">ر.س</span></td>' +
-        '<td style="' + td + '">' + (PL[o.period] || esc(o.period)) + '</td><td style="' + td + '">' + dt + '</td>' +
-        '<td style="' + td + '"><div style="display:flex;gap:6px"><button type="button" data-edit="' + o.id + '" style="' + b + '">تعديل</button><button type="button" data-del="' + o.id + '" style="' + b + (delId === o.id ? ';border-color:#FF6B6B;color:#FF6B6B' : '') + '">' + (delId === o.id ? 'تأكيد الحذف؟' : 'حذف') + '</button></div></td></tr>';
-    }).join('');
   }
   function load() { return Auth.request('/api/obligations').then(function (r) { list = r || []; render(); }).catch(function (e) { showErr(e.message || 'ما قدرنا نجيب الالتزامات.'); }); }
   document.getElementById('ob-form').addEventListener('submit', function (e) {
@@ -954,12 +980,12 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       .then(function () { reset(); return load(); }).catch(function (x) { showErr(x.message); }).then(function () { submit.disabled = false; });
   });
   cancel.addEventListener('click', reset);
-  document.getElementById('ob-rows').addEventListener('click', function (e) {
+  document.getElementById('ob-groups').addEventListener('click', function (e) {
     var t = e.target.closest('button'); if (!t) return;
     if (t.dataset.edit) {
       var o = list.filter(function (x) { return String(x.id) === t.dataset.edit; })[0]; if (!o) return;
       editId = o.id; f.name.value = o.name; f.amount.value = o.amount; f.period.value = o.period; f.date.value = o.renew_date || ''; f.note.value = o.note || '';
-      submit.textContent = 'حفظ التعديل'; cancel.style.display = ''; document.getElementById('ob-heading').textContent = 'تعديل التزام'; f.name.focus();
+      submit.textContent = 'حفظ التعديل'; cancel.style.display = ''; document.getElementById('ob-heading').textContent = 'تعديل التزام'; updHint(); f.name.focus();
       document.getElementById('ob-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else if (t.dataset.del) {
       var id = parseInt(t.dataset.del, 10);
@@ -968,7 +994,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       Auth.request('/api/obligations/' + id, { method: 'DELETE' }).then(function () { if (editId === id) reset(); return load(); }).catch(function (x) { showErr(x.message); });
     }
   });
-  load();
+  updHint(); load();
 })();
 </script>
 <script src="js/transition.js"></script>

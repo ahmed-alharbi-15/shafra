@@ -2,7 +2,8 @@
    Page-specific entrance-animation variants live in marketing.css / portal.css. */
 
 body { margin: 0; }
-html, body { overflow-x: hidden; }
+html { overflow-x: hidden; }
+body { overflow-x: clip; } /* clip (مو hidden) عشان النافبار الثابت sticky يشتغل */
 a { color: #F2F3F5; }
 a:hover { color: #FFFFFF; }
 button { font-family: inherit; cursor: pointer; }

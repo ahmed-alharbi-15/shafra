@@ -64,7 +64,7 @@
 </div>
 
   <!-- NAV -->
-  <header style="border-bottom: 1px solid #22262D">
+  <header style="position: sticky; top: 0; z-index: 60; background: rgba(13, 15, 18, .88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid #22262D">
     <nav aria-label="القائمة الرئيسية" style="max-width: 1200px; margin: 0 auto; padding: 18px 24px; display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
       <a href="../index.html" class="logo-link" aria-label="شفرة — الرئيسية" style="display: flex; align-items: center; text-decoration: none"><img src="../assets/shafra-logo.png" alt="شفرة — الرئيسية" width="92" height="56" style="display: block; flex: none; width: 92px; height: 56px"></a>
       <div class="dnav" style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
@@ -271,7 +271,12 @@
     return;
   }
   const P = ProjectsData[idx];
-  const next = ProjectsData[(idx + 1) % ProjectsData.length];
+  // المشروع التالي: نتخطى المشاريع اللي لسا عنوانها placeholder بين أقواس [ ]
+  let next = null;
+  for (let k = 1; k < ProjectsData.length; k++) {
+    const c = ProjectsData[(idx + k) % ProjectsData.length];
+    if (c.title && !/^\s*\[/.test(c.title)) { next = c; break; }
+  }
 
   const pageTitle = 'شفرة — مشروع ' + P.title;
   const pageUrl = 'https://shafra-taupe.vercel.app/projects/project.html?id=' + P.id;
@@ -373,8 +378,8 @@
   });
 
   const nextLink = document.getElementById('p-next-link');
-  nextLink.href = 'project.html?id=' + next.id;
-  nextLink.textContent = next.title + ' ←';
+  if (next) { nextLink.href = 'project.html?id=' + next.id; nextLink.textContent = next.title + ' ←'; }
+  else { nextLink.parentElement.remove(); // نخلي زر التواصل بس }
 })();
 </script>
 <script src="../js/auth.js"></script>
