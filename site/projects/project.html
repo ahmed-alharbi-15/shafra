@@ -379,7 +379,7 @@
 
   const nextLink = document.getElementById('p-next-link');
   if (next) { nextLink.href = 'project.html?id=' + next.id; nextLink.textContent = next.title + ' ←'; }
-  else { nextLink.parentElement.remove(); // نخلي زر التواصل بس }
+  else { nextLink.parentElement.remove(); }
 })();
 </script>
 <script src="../js/auth.js"></script>
