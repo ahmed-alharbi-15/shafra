@@ -122,6 +122,19 @@
           <p class="mono" dir="ltr" style="margin: auto 0 0; padding-top: 6px; color: #8C939E; font-size: 12.5px; text-align: right">HTML · CSS · JS · FastAPI · PostgreSQL · Cloudinary</p>
         </div>
       </a>
+
+      <!-- وَفْر -->
+      <a href="projects/project.html?id=wafr" data-cats="dash" class="card-hover pop" style="display: flex; flex-direction: column; background: #15181D; border: 1px solid #262A31; border-radius: 18px; overflow: hidden; text-decoration: none; color: #F2F3F5; animation-delay: .35s">
+        <div style="height: 220px; background: #E9ECE6; overflow: hidden; border-bottom: 1px solid #262A31"><img src="assets/images/projects/wafr/home.png" alt="داشبورد وَفْر للادخار الذكي" loading="lazy" width="1440" height="1080" style="display: block; width: 100%; height: 100%; object-fit: cover; object-position: top right"></div>
+          <div style="padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 10px; flex: 1">
+          <div class="tags" style="display: flex; gap: 8px; flex-wrap: wrap">
+            <span style="font-size: 13px; padding: 4px 10px; border-radius: 99px; background: #1E2228; color: #C9CED6">داشبورد</span>
+          </div>
+          <h2 style="margin: 0; font-size: 21px; font-weight: 600"><img src="https://res.cloudinary.com/dqe6mmkzz/image/upload/v1796749877/wafr-logo.svg" alt="وَفْر" style="display: block; height: 48px; width: auto; max-width: 100%"></h2>
+          <p style="margin: 0; color: #B4BAC4; font-size: 15px; line-height: 1.8">داشبورد ادخار ذكي يحسب لك كم تقدر تصرف بأمان كل يوم، مع مستشار ذكي وقواعد ادخار تلقائية — جرّب النموذج.</p>
+          <p class="mono" dir="ltr" style="margin: auto 0 0; padding-top: 6px; color: #8C939E; font-size: 12.5px; text-align: right">HTML · CSS · JS</p>
+        </div>
+      </a>
     </div>
 
     <p id="empty-msg" style="display: none; margin: 40px 0 0; text-align: center; color: #8C939E">ما فيه مشاريع في هذا القسم للحين.</p>
@@ -161,6 +174,7 @@
 
 
       const TITLE_LOGOS = { 'سفرة': 'https://res.cloudinary.com/dqe6mmkzz/image/upload/v1795367026/logo_search.png', 'وفر': 'https://res.cloudinary.com/dqe6mmkzz/image/upload/v1796749877/wafr-logo.svg' };
+const nt = function (t) { return String(t || '').replace(/[\u064B-\u0652\u0640]/g, '').trim(); };
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
       function safeUrl(u) { return /^(https?:\/\/|projects\/|\/)/i.test(u || '') ? u : ''; }
       function safeImg(u) { return /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/i.test(u || '') ? u : safeUrl(u); }
@@ -178,7 +192,7 @@ function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function 
         a.setAttribute('data-api', '1');
         a.className = 'card-hover';
         a.setAttribute('style', 'display: flex; flex-direction: column; background: #15181D; border: 1px solid #262A31; border-radius: 18px; overflow: hidden; text-decoration: none; color: #F2F3F5');
-        a.innerHTML = top + '<div style="padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 10px; flex: 1"><div class="tags" style="display: flex; gap: 8px; flex-wrap: wrap">' + tags + '</div><' + (big ? 'h3' : 'h2') + ' style="margin: 0; font-size: ' + (big ? 22 : 21) + 'px; font-weight: 600">' + (TITLE_LOGOS[(w.title||'').trim()] ? '<img src="' + TITLE_LOGOS[(w.title||'').trim()] + '" alt="' + esc(w.title) + '" style="display: block; height: 48px; width: auto; max-width: 100%">' : esc(w.title)) + '</' + (big ? 'h3' : 'h2') + '>' + (w.desc ? '<p style="margin: 0; color: #B4BAC4; font-size: 15px; line-height: 1.8">' + esc(w.desc) + '</p>' : '') + (w.stack ? '<p class="mono" dir="ltr" style="margin: auto 0 0; padding-top: 6px; color: #8C939E; font-size: 12.5px; text-align: right">' + esc(w.stack) + '</p>' : '') + '</div>';
+        a.innerHTML = top + '<div style="padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 10px; flex: 1"><div class="tags" style="display: flex; gap: 8px; flex-wrap: wrap">' + tags + '</div><' + (big ? 'h3' : 'h2') + ' style="margin: 0; font-size: ' + (big ? 22 : 21) + 'px; font-weight: 600">' + (TITLE_LOGOS[nt(w.title)] ? '<img src="' + TITLE_LOGOS[nt(w.title)] + '" alt="' + esc(w.title) + '" style="display: block; height: 48px; width: auto; max-width: 100%">' : esc(w.title)) + '</' + (big ? 'h3' : 'h2') + '>' + (w.desc ? '<p style="margin: 0; color: #B4BAC4; font-size: 15px; line-height: 1.8">' + esc(w.desc) + '</p>' : '') + (w.stack ? '<p class="mono" dir="ltr" style="margin: auto 0 0; padding-top: 6px; color: #8C939E; font-size: 12.5px; text-align: right">' + esc(w.stack) + '</p>' : '') + '</div>';
         return a;
       }
 
