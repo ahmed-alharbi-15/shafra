@@ -41,6 +41,24 @@ def clean_link(v) -> str | None:
     return v[:500] if re.match(r"^https?://[^\s<>\"']+$", v, re.I) else None
 
 
+def clean_links(raw) -> list:
+    """روابط التقرير: [{url, label}] — http/https بس، بدون تكرار، أقصى 20"""
+    out, seen = [], set()
+    for x in (raw or [])[:40]:
+        if isinstance(x, str):
+            x = {"url": x}
+        if not isinstance(x, dict):
+            continue
+        u = clean_link(x.get("url"))
+        if not u or u in seen:
+            continue
+        seen.add(u)
+        out.append({"url": u, "label": str(x.get("label") or "").strip()[:80]})
+        if len(out) >= 20:
+            break
+    return out
+
+
 def _can_work(task: Task, user: User) -> None:
     # المسؤول عن المهمة أو الـ Owner
     if not (user.id in (task.assignee_id, task.assignee2_id) or can("assignTask", user)):
@@ -371,7 +389,7 @@ def _duet_items(kind: str, res: dict, note: str, by: str, staff: list, inc: dict
     """يحوّل رد Claude (من الـ API أو من الـ connector) لعناصر Duet تنتظر موافقة الأونر"""
     if kind == "report":
         return [DuetItem(kind="report", status="ready", title=str(res.get("title") or "تقرير")[:250], body=str(res.get("body", "")),
-                         meta={"url": clean_link(res.get("url"))}, prompt=note, created_by=by)]
+                         meta={"url": clean_link(res.get("url")), "links": clean_links(res.get("links"))}, prompt=note, created_by=by)]
     if kind == "task":
         by_name = {u.name.strip(): u.id for u in staff}
         items = []
@@ -460,7 +478,12 @@ def duet_patch(item_id: int, data: DuetPatch, _: User = Depends(require("useDuet
     if data.body is not None:
         it.body = data.body
     if data.meta is not None:
-        it.meta = {**(it.meta or {}), **data.meta}
+        meta = dict(data.meta)
+        if "url" in meta:
+            meta["url"] = clean_link(meta["url"])
+        if "links" in meta:
+            meta["links"] = clean_links(meta["links"])
+        it.meta = {**(it.meta or {}), **meta}
     db.commit()
     db.refresh(it)
     return it
@@ -569,14 +592,16 @@ MCP_TOOLS = [
     {"name": "answer_request", "description": "يكتب ردك على طلب من الداشبورد. عبّ report لطلب تقرير، أو tasks لطلب مهام (تنزل بانتظار موافقة الأونر)، أو email لطلب إيميل (مسودة، ما تنرسل إلا بموافقة).",
      "inputSchema": {"type": "object", "required": ["request_id"], "properties": {
          "request_id": {"type": "integer"},
-         "report": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}, "url": {"type": ["string", "null"], "description": "رابط الموقع (اختياري)"}}},
+         "report": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}, "url": {"type": ["string", "null"], "description": "رابط الموقع (اختياري)"}, "links": {"type": "array", "description": "روابط إضافية للتقرير (مصادر، متجر التطبيقات، حسابات التواصل...)", "items": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string"}, "label": {"type": "string", "description": "اسم قصير للرابط مثل: App Store"}}}}}},
          "tasks": {"type": "array", "items": {"type": "object", "required": ["title"], "properties": _TASK_PROPS}},
          "email": {"type": "object", "properties": {"title": {"type": "string"}, "summary": {"type": "string"}, "subject": {"type": "string"}, "body": {"type": "string"}, "to": {"type": "string"}}},
      }}},
     {"name": "add_report", "description": "يضيف تقرير مباشرة في قسم التقارير في Claude Duet (بدون طلب من الداشبورد)، مع رابط الموقع لو فيه.",
      "inputSchema": {"type": "object", "required": ["title", "body"], "properties": {
          "title": {"type": "string"}, "body": {"type": "string"},
-         "url": {"type": ["string", "null"], "description": "رابط الموقع (اختياري)"}}}},
+         "url": {"type": ["string", "null"], "description": "رابط الموقع (اختياري)"}, "links": {"type": "array", "description": "روابط إضافية للتقرير (مصادر، متجر التطبيقات، حسابات التواصل...)", "items": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string"}, "label": {"type": "string", "description": "اسم قصير للرابط مثل: App Store"}}}}}}},
+    {"name": "add_report_links", "description": "يضيف روابط لتقرير موجود في قسم التقارير (ما يحذف الروابط القديمة).",
+     "inputSchema": {"type": "object", "required": ["report_id", "links"], "properties": {"report_id": {"type": "integer"}, "links": {"type": "array", "description": "روابط إضافية للتقرير (مصادر، متجر التطبيقات، حسابات التواصل...)", "items": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string"}, "label": {"type": "string", "description": "اسم قصير للرابط مثل: App Store"}}}}}}},
     {"name": "list_tasks", "description": "مهام الفريق.",
      "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "enum": ["open", "done", "all"], "default": "open"}}}},
     {"name": "add_task", "description": "يضيف مهمة. افتراضيًا تنزل في «المهام المقترحة» بانتظار موافقة الأونر؛ direct=true تنزل للموظفين على طول (استخدمه بس لو الأونر طلب كذا صراحة).",
@@ -640,7 +665,16 @@ def _mcp_call(name: str, a: dict, db: Session):
         db.add(it)
         log_activity(db, None, "Claude Duet", f"تقرير جديد: {it.title}"[:300])
         db.commit()
-        return {"ok": True, "report_id": it.id, "url": (it.meta or {}).get("url")}
+        return {"ok": True, "report_id": it.id, "url": (it.meta or {}).get("url"), "links": (it.meta or {}).get("links", [])}
+
+    if name == "add_report_links":
+        it = db.get(DuetItem, int(a["report_id"]))
+        if not it or it.kind != "report":
+            raise ValueError("التقرير غير موجود.")
+        m = it.meta or {}
+        it.meta = {**m, "links": clean_links(list(m.get("links") or []) + list(a.get("links") or []))}
+        db.commit()
+        return {"ok": True, "links": it.meta["links"]}
 
     if name == "list_tasks":
         st = a.get("status") or "open"
