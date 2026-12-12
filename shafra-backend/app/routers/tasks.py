@@ -370,7 +370,8 @@ def duet_list(kind: str | None = None, _: User = Depends(require("useDuet")), db
 def _duet_items(kind: str, res: dict, note: str, by: str, staff: list, inc: dict | None = None, to: str = "") -> list[DuetItem]:
     """يحوّل رد Claude (من الـ API أو من الـ connector) لعناصر Duet تنتظر موافقة الأونر"""
     if kind == "report":
-        return [DuetItem(kind="report", status="ready", title=str(res.get("title") or "تقرير")[:250], body=str(res.get("body", "")), prompt=note, created_by=by)]
+        return [DuetItem(kind="report", status="ready", title=str(res.get("title") or "تقرير")[:250], body=str(res.get("body", "")),
+                         meta={"url": clean_link(res.get("url"))}, prompt=note, created_by=by)]
     if kind == "task":
         by_name = {u.name.strip(): u.id for u in staff}
         items = []
@@ -568,10 +569,14 @@ MCP_TOOLS = [
     {"name": "answer_request", "description": "يكتب ردك على طلب من الداشبورد. عبّ report لطلب تقرير، أو tasks لطلب مهام (تنزل بانتظار موافقة الأونر)، أو email لطلب إيميل (مسودة، ما تنرسل إلا بموافقة).",
      "inputSchema": {"type": "object", "required": ["request_id"], "properties": {
          "request_id": {"type": "integer"},
-         "report": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}}},
+         "report": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}, "url": {"type": ["string", "null"], "description": "رابط الموقع (اختياري)"}}},
          "tasks": {"type": "array", "items": {"type": "object", "required": ["title"], "properties": _TASK_PROPS}},
          "email": {"type": "object", "properties": {"title": {"type": "string"}, "summary": {"type": "string"}, "subject": {"type": "string"}, "body": {"type": "string"}, "to": {"type": "string"}}},
      }}},
+    {"name": "add_report", "description": "يضيف تقرير مباشرة في قسم التقارير في Claude Duet (بدون طلب من الداشبورد)، مع رابط الموقع لو فيه.",
+     "inputSchema": {"type": "object", "required": ["title", "body"], "properties": {
+         "title": {"type": "string"}, "body": {"type": "string"},
+         "url": {"type": ["string", "null"], "description": "رابط الموقع (اختياري)"}}}},
     {"name": "list_tasks", "description": "مهام الفريق.",
      "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "enum": ["open", "done", "all"], "default": "open"}}}},
     {"name": "add_task", "description": "يضيف مهمة. افتراضيًا تنزل في «المهام المقترحة» بانتظار موافقة الأونر؛ direct=true تنزل للموظفين على طول (استخدمه بس لو الأونر طلب كذا صراحة).",
@@ -627,6 +632,15 @@ def _mcp_call(name: str, a: dict, db: Session):
         log_activity(db, None, "Claude Duet", f"رد على طلب: {req.title}"[:300])
         db.commit()
         return {"ok": True, "created": [{"id": it.id, "kind": it.kind, "title": it.title} for it in items]}
+
+    if name == "add_report":
+        if not str(a.get("title") or "").strip() or not str(a.get("body") or "").strip():
+            raise ValueError("اكتب عنوان التقرير ونصه.")
+        it = _duet_items("report", a, "", MCP_BY, [])[0]
+        db.add(it)
+        log_activity(db, None, "Claude Duet", f"تقرير جديد: {it.title}"[:300])
+        db.commit()
+        return {"ok": True, "report_id": it.id, "url": (it.meta or {}).get("url")}
 
     if name == "list_tasks":
         st = a.get("status") or "open"
