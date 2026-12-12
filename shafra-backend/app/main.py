@@ -35,6 +35,10 @@ def migrate_schema() -> None:
     with engine.begin() as conn:
         if "assignee2_id" not in task_cols:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN assignee2_id INTEGER"))
+        if "seen_at" not in task_cols:
+            conn.execute(text(f"ALTER TABLE tasks ADD COLUMN seen_at {ts}"))
+        if "seen_by" not in task_cols:
+            conn.execute(text("ALTER TABLE tasks ADD COLUMN seen_by VARCHAR(120) DEFAULT ''"))
         if "last_login_at" not in cols:
             conn.execute(text(f"ALTER TABLE users ADD COLUMN last_login_at {ts}"))
         if "is_active" not in cols:

@@ -115,6 +115,18 @@ def delete_task(task_id: int, user: User = Depends(require("deleteTask")), db: S
     db.commit()
 
 
+@router.post("/seen")
+def mark_seen(user: User = Depends(require_staff), db: Session = Depends(get_db)):
+    """يسجل إن المسؤول شاف مهامه (أول مرة بس) — يبين للأونرز في Claude Duet"""
+    from datetime import datetime as _now_dt, timezone as _now_tz
+    rows = db.scalars(select(Task).where(Task.seen_at.is_(None), or_(Task.assignee_id == user.id, Task.assignee2_id == user.id))).all()
+    for t in rows:
+        t.seen_at = _now_dt.now(_now_tz.utc)
+        t.seen_by = user.name
+    db.commit()
+    return {"seen": len(rows)}
+
+
 @router.post("/{task_id}/complete", response_model=TaskOut)
 def complete_task(task_id: int, user: User = Depends(require_staff), db: Session = Depends(get_db)):
     """«أنجزت المهمة»: يعلّم كل الأعمال منجزة (المسؤول عنها أو Owner/مشرف). مهمة بدون أعمال تتسجّل منجزة بعمل واحد."""
@@ -315,7 +327,27 @@ def duet_list(kind: str | None = None, _: User = Depends(require("useDuet")), db
     stmt = select(DuetItem).order_by(DuetItem.created_at.desc(), DuetItem.id.desc()).limit(200)
     if kind:
         stmt = stmt.where(DuetItem.kind == kind)
-    return db.scalars(stmt).all()
+    rows = db.scalars(stmt).all()
+    # المهام المعتمدة: نضيف حالتها الحالية (نزلت / شافها الموظف / خلصت) بدون ما نحفظها
+    ids = [(r.meta or {}).get("task_id") for r in rows if r.kind == "task" and r.status == "approved"]
+    tasks = {t.id: t for t in db.scalars(select(Task).options(selectinload(Task.items)).where(Task.id.in_([i for i in ids if i]))).all()} if any(ids) else {}
+    names = {u.id: u.name for u in db.scalars(select(User).where(User.role.in_(STAFF))).all()}
+    out = []
+    for r in rows:
+        d = DuetOut.model_validate(r)
+        if r.kind == "task" and r.status == "approved":
+            t = tasks.get((r.meta or {}).get("task_id"))
+            if not t:
+                live = {"state": "deleted"}
+            else:
+                live = {"state": "done" if t.completed_at else ("seen" if t.seen_at else "sent"),
+                        "seen_by": t.seen_by or "", "seen_at": t.seen_at.isoformat() if t.seen_at else None,
+                        "done_at": t.completed_at.isoformat() if t.completed_at else None,
+                        "assignee_name": names.get(t.assignee_id, ""),
+                        "items_done": sum(1 for i in t.items if i.done), "items_total": len(t.items)}
+            d.meta = {**(d.meta or {}), "live": live}
+        out.append(d)
+    return out
 
 
 def _duet_items(kind: str, res: dict, note: str, by: str, staff: list, inc: dict | None = None, to: str = "") -> list[DuetItem]:
