@@ -1092,8 +1092,16 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   function when(d) { try { var x = new Date(d); return x.getDate() + '/' + (x.getMonth() + 1) + '/' + x.getFullYear() + ' ' + String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); } catch (e) { return ''; } }
   var errEl = document.getElementById('dt-err');
   function showErr(m) { errEl.textContent = m || ''; errEl.style.display = m ? 'block' : 'none'; }
-  var items = [], people = [], tf = 'pending', current = 'task';
-  var ST = { pending: 'بانتظار الموافقة', approved: 'معتمدة ونزلت للموظفين', rejected: 'مرفوضة', draft: 'مسودة', sent: 'انرسل', ready: 'جاهز' };
+  var items = [], people = [], tf = 'pending', current = 'task', mode = 'api';
+  var ST = { pending: 'بانتظار الموافقة', approved: 'معتمدة ونزلت للموظفين', rejected: 'مرفوضة', draft: 'مسودة', sent: 'انرسل', ready: 'جاهز', replied: 'العميل رد', no_reply: 'ما رد', waiting: 'بانتظار Claude' };
+  // طلبات وضع الـ connector: تنتظر لين تقول لـ Claude في المحادثة «رد على طلبات شفرة»
+  function waiting(kind) {
+    return items.filter(function (i) { return i.kind === 'request' && i.status === 'waiting' && (i.meta || {}).for === kind; }).map(function (r) {
+      return '<article style="grid-column:1/-1;padding:16px 18px;background:#15181D;border:1px dashed #3A4A1C;border-radius:16px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center">' +
+        '<span style="display:flex;flex-direction:column;gap:4px"><span style="font-size:15px;font-weight:600">' + esc(r.title) + '</span><span style="font-size:12.5px;color:#9AA1AC">وصل لـ Claude · قل له في المحادثة: رد على طلبات شفرة</span></span>' +
+        '<span style="display:flex;gap:8px;align-items:center"><span class="dt-chip">' + ST.waiting + '</span><span style="font-size:12px;color:#8C939E">' + when(r.created_at) + '</span><button type="button" class="dt-btn dt-no" data-del="' + r.id + '">إلغاء</button></span></article>';
+    }).join('');
+  }
 
   function setTab(k) {
     current = k;
@@ -1115,8 +1123,9 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     document.getElementById('dt-pending').textContent = pend ? '(' + pend + ')' : '';
     var rows = list.filter(function (i) { return i.status === tf; });
     var el = document.getElementById('dt-list-task');
-    if (!rows.length) { el.innerHTML = '<p style="grid-column:1/-1;margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">' + (tf === 'pending' ? 'ما فيه مهام تنتظر موافقتكم. اطلب من Claude يقترح مهام من الفورم فوق.' : 'ما فيه شي هنا.') + '</p>'; return; }
-    el.innerHTML = rows.map(function (t) {
+    var wait = tf === 'pending' ? waiting('task') : '';
+    if (!rows.length) { el.innerHTML = wait + (wait ? '' : '<p style="grid-column:1/-1;margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">' + (tf === 'pending' ? 'ما فيه مهام تنتظر موافقتكم. اطلب من Claude يقترح مهام من الفورم فوق.' : 'ما فيه شي هنا.') + '</p>'); return; }
+    el.innerHTML = wait + rows.map(function (t) {
       var m = t.meta || {};
       var head = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="dt-chip">' + ST[t.status] + '</span><span style="font-size:12px;color:#8C939E">' + when(t.created_at) + '</span></div>';
       var why = t.body ? '<p style="margin:0;font-size:13px;color:#9AA1AC;line-height:1.7"><strong style="color:#C9CED6;font-weight:600">ليش: </strong>' + esc(t.body) + '</p>' : '';
@@ -1141,16 +1150,16 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
 
   function renderReports() {
     var rows = items.filter(function (i) { return i.kind === 'report'; });
-    document.getElementById('dt-list-report').innerHTML = rows.length ? rows.map(function (r, k) {
+    document.getElementById('dt-list-report').innerHTML = waiting('report') + (rows.length ? rows.map(function (r, k) {
       return '<details' + (k === 0 ? ' open' : '') + ' style="padding:18px 20px;background:#15181D;border:1px solid #262A31;border-radius:16px"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:16px;font-weight:600;min-height:32px;align-items:center">' + esc(r.title) + '<span style="font-size:12px;font-weight:400;color:#8C939E">' + when(r.created_at) + ' · ' + esc(r.created_by) + '</span></summary>' +
         (r.prompt ? '<p style="margin:12px 0 0;font-size:13px;color:#8C939E">الطلب: ' + esc(r.prompt) + '</p>' : '') +
         '<p class="dt-body" style="margin-top:14px">' + esc(r.body) + '</p><div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="dt-btn" data-copy="' + r.id + '">نسخ</button><button type="button" class="dt-btn dt-no" data-del="' + r.id + '">حذف</button></div></details>';
-    }).join('') : '<p style="margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">ما فيه تقارير للحين.</p>';
+    }).join('') : '<p style="margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">ما فيه تقارير للحين.</p>');
   }
 
   function renderEmails() {
     var rows = items.filter(function (i) { return i.kind === 'email'; });
-    document.getElementById('dt-list-email').innerHTML = rows.length ? rows.map(function (e) {
+    document.getElementById('dt-list-email').innerHTML = waiting('email') + (rows.length ? rows.map(function (e) {
       var m = e.meta || {}, inc = m.incoming, open = e.status === 'draft';
       return '<article data-id="' + e.id + '" style="padding:18px 20px;background:#15181D;border:1px solid ' + (open ? '#3A4A1C' : '#262A31') + ';border-radius:16px;display:flex;flex-direction:column;gap:10px">' +
         '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center"><h3 style="margin:0;font-size:16px;font-weight:600">' + esc(e.title) + '</h3><span style="display:flex;gap:8px;align-items:center"><span class="dt-chip">' + ST[e.status] + '</span><span style="font-size:12px;color:#8C939E">' + when(e.created_at) + '</span></span></div>' +
@@ -1160,7 +1169,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
         '<textarea class="dt-ta" data-f="body" rows="8" aria-label="نص الإيميل"' + (open ? '' : ' disabled') + '>' + esc(e.body) + '</textarea>' +
         '<div style="display:flex;flex-wrap:wrap;gap:8px">' + (open ? '<button type="button" class="dt-btn dt-ok" data-send="' + e.id + '">موافقة وإرسال</button><button type="button" class="dt-btn" data-mail="' + e.id + '">فتح في برنامج الإيميل</button><button type="button" class="dt-btn" data-save="' + e.id + '">حفظ التعديل</button><button type="button" class="dt-btn" data-reject="' + e.id + '">رفض</button>' : '') +
         '<button type="button" class="dt-btn" data-copy="' + e.id + '">نسخ</button><button type="button" class="dt-btn dt-no" data-del="' + e.id + '">حذف</button></div></article>';
-    }).join('') : '<p style="margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">ما فيه مسودات إيميل للحين.</p>';
+    }).join('') : '<p style="margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">ما فيه مسودات إيميل للحين.</p>');
   }
   function renderAll() { renderTasks(); renderReports(); renderEmails(); }
 
@@ -1181,7 +1190,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
         if (!body.incoming && !body.prompt) { showErr('الصق الإيميل الوارد أو اكتب وش تبغى Claude يكتب.'); return; }
       }
       if (!body.sources.length) { showErr('اختر مصدر واحد على الأقل.'); return; }
-      showErr(''); btn.disabled = true; btn.textContent = 'Claude يكتب الحين… (ممكن ياخذ دقيقة)';
+      showErr(''); btn.disabled = true; btn.textContent = mode === 'api' ? 'Claude يكتب الحين… (ممكن ياخذ دقيقة)' : 'يرسل الطلب لـ Claude…';
       Auth.request('/api/duet/generate', { method: 'POST', body: body })
         .then(function () { if (kind === 'task') { tf = 'pending'; box.querySelectorAll('[data-tf]').forEach(function (x) { x.classList.toggle('dt-ok', x.dataset.tf === 'pending'); }); } f.reset(); return load(); })
         .catch(function (x) { showErr(x.message); })
@@ -1221,8 +1230,10 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
 
   Auth.request('/api/duet/status').then(function (s) {
     var st = document.getElementById('dt-status');
-    st.textContent = s.ai ? ('متصل · ' + s.model + (s.smtp ? ' · الإرسال من السيرفر شغال' : ' · الإرسال من السيرفر مو مضبوط')) : 'غير مفعّل: يحتاج ANTHROPIC_API_KEY في السيرفر';
-    st.style.color = s.ai ? 'var(--accent)' : '#FFB547';
+    mode = s.mode || (s.ai ? 'api' : 'off');
+    st.textContent = mode === 'api' ? ('متصل · ' + s.model + (s.smtp ? ' · الإرسال من السيرفر شغال' : ' · الإرسال من السيرفر مو مضبوط'))
+      : mode === 'connector' ? 'مربوط عن طريق Claude · الطلبات تنتظر لين تكلمه' : 'غير مفعّل: يحتاج MCP_SECRET في السيرفر';
+    st.style.color = mode === 'off' ? '#FFB547' : 'var(--accent)';
   }).catch(function () {});
   Auth.request('/api/people').then(function (r) { people = (r || []).filter(function (p) { return p.role !== 'client'; }); renderTasks(); }).catch(function () {});
   load();

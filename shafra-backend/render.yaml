@@ -33,6 +33,8 @@ services:
         sync: false
       - key: CLAUDE_MODEL
         value: claude-sonnet-4-5
+      - key: MCP_SECRET
+        generateValue: true
 
 databases:
   - name: shafra-db

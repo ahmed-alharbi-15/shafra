@@ -306,7 +306,8 @@ def _duet_load(item_id: int, db: Session) -> DuetItem:
 @duet_router.get("/status")
 def duet_status(_: User = Depends(require("useDuet"))):
     s = get_settings()
-    return {"ai": bool(s.ANTHROPIC_API_KEY), "smtp": bool(s.SMTP_HOST and s.SMTP_USER and s.SMTP_PASSWORD), "model": s.CLAUDE_MODEL}
+    return {"ai": bool(s.ANTHROPIC_API_KEY), "smtp": bool(s.SMTP_HOST and s.SMTP_USER and s.SMTP_PASSWORD), "model": s.CLAUDE_MODEL,
+            "mode": "api" if s.ANTHROPIC_API_KEY else ("connector" if s.MCP_SECRET else "off")}
 
 
 @duet_router.get("", response_model=list[DuetOut])
@@ -315,6 +316,31 @@ def duet_list(kind: str | None = None, _: User = Depends(require("useDuet")), db
     if kind:
         stmt = stmt.where(DuetItem.kind == kind)
     return db.scalars(stmt).all()
+
+
+def _duet_items(kind: str, res: dict, note: str, by: str, staff: list, inc: dict | None = None, to: str = "") -> list[DuetItem]:
+    """يحوّل رد Claude (من الـ API أو من الـ connector) لعناصر Duet تنتظر موافقة الأونر"""
+    if kind == "report":
+        return [DuetItem(kind="report", status="ready", title=str(res.get("title") or "تقرير")[:250], body=str(res.get("body", "")), prompt=note, created_by=by)]
+    if kind == "task":
+        by_name = {u.name.strip(): u.id for u in staff}
+        items = []
+        for t in (res.get("tasks") or [])[:8]:
+            pr = t.get("priority") if t.get("priority") in ("عالية", "متوسطة", "منخفضة") else "متوسطة"
+            due = t.get("due") if isinstance(t.get("due"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", t.get("due") or "") else None
+            items.append(DuetItem(
+                kind="task", status="pending", title=str(t.get("title") or "مهمة")[:200], body=str(t.get("reason", "")),
+                meta={"project": str(t.get("project") or "عام")[:150], "priority": pr, "due": due,
+                      "assignee": by_name.get(str(t.get("assignee") or "").strip()), "items": [str(x)[:300] for x in (t.get("items") or [])][:15]},
+                prompt=note, created_by=by,
+            ))
+        if not items:
+            raise HTTPException(status_code=502, detail="Claude ما اقترح مهام، وضّح الطلب أكثر.")
+        return items
+    to = (to or "").strip() or ((inc or {}).get("sender") or "")
+    return [DuetItem(kind="email", status="draft", title=str(res.get("title") or "إيميل")[:250], body=str(res.get("body", "")),
+                     meta={"to": to[:200], "subject": str(res.get("subject", ""))[:250], "summary": str(res.get("summary", "")), "incoming": inc},
+                     prompt=note, created_by=by)]
 
 
 @duet_router.post("/generate", response_model=list[DuetOut], status_code=201)
@@ -330,13 +356,24 @@ def duet_generate(data: DuetGenerate, user: User = Depends(require("useDuet")), 
     base = "\n".join(ctx) or "لا توجد بيانات إضافية."
     staff = db.scalars(select(User).where(User.role.in_(STAFF), User.is_active.is_(True))).all()
 
+    inc = data.incoming.model_dump() if data.incoming and data.incoming.body.strip() else None
+
+    # بدون مفتاح API (مجاني): الطلب ينحفظ بانتظار Claude، ويرد عليه من الـ connector بحساب الأونر
+    if not get_settings().ANTHROPIC_API_KEY:
+        req = DuetItem(kind="request", status="waiting", title=(note or {"report": "طلب تقرير", "task": "طلب مهام", "email": "طلب إيميل"}[data.kind])[:250],
+                       body=note, prompt=note, created_by=user.name,
+                       meta={"for": data.kind, "sources": list(data.sources), "incoming": inc, "to": data.to.strip()[:200]})
+        db.add(req)
+        log_activity(db, user, "Claude Duet", "طلب جديد بانتظار Claude")
+        db.commit()
+        db.refresh(req)
+        return [req]
+
     if data.kind == "report":
         res = _ask_claude(
             f"البيانات:\n{base}\n\nالطلب: {note or 'اكتب تقريرًا عامًا عن وضع الشغل: المهام والفريق والطلبات والمال، مع أهم الملاحظات والتوصيات.'}\n\n"
             'رد بـ JSON بالشكل: {"title": "عنوان قصير", "body": "نص التقرير بفقرات وعناوين فرعية بسطر مستقل"}'
         )
-        items = [DuetItem(kind="report", status="ready", title=str(res.get("title", "تقرير"))[:250], body=str(res.get("body", "")), prompt=note, created_by=user.name)]
-
     elif data.kind == "task":
         roster = "\n".join(f"- {u.name} ({u.role})، المجالات: {', '.join(u.domains or []) or '—'}" for u in staff)
         res = _ask_claude(
@@ -344,22 +381,7 @@ def duet_generate(data: DuetGenerate, user: User = Depends(require("useDuet")), 
             "اقترح من 1 إلى 8 مهام واضحة وقابلة للتنفيذ. للمسؤول استخدم اسمًا من قائمة الموظفين حرفيًا أو null. الموعد بصيغة YYYY-MM-DD أو null. "
             'رد بـ JSON بالشكل: {"tasks": [{"title": "", "project": "", "priority": "عالية|متوسطة|منخفضة", "due": null, "assignee": null, "items": ["بند"], "reason": "ليش هذي المهمة"}]}'
         )
-        by_name = {u.name.strip(): u.id for u in staff}
-        items = []
-        for t in (res.get("tasks") or [])[:8]:
-            pr = t.get("priority") if t.get("priority") in ("عالية", "متوسطة", "منخفضة") else "متوسطة"
-            due = t.get("due") if isinstance(t.get("due"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", t.get("due") or "") else None
-            items.append(DuetItem(
-                kind="task", status="pending", title=str(t.get("title", "مهمة"))[:200], body=str(t.get("reason", "")),
-                meta={"project": str(t.get("project") or "عام")[:150], "priority": pr, "due": due,
-                      "assignee": by_name.get(str(t.get("assignee") or "").strip()), "items": [str(x)[:300] for x in (t.get("items") or [])][:15]},
-                prompt=note, created_by=user.name,
-            ))
-        if not items:
-            raise HTTPException(status_code=502, detail="Claude ما اقترح مهام، وضّح الطلب أكثر.")
-
     else:  # email
-        inc = data.incoming.model_dump() if data.incoming and data.incoming.body.strip() else None
         if inc:
             ask = (f"إيميل وارد:\nمن: {inc['sender']}\nالموضوع: {inc['subject']}\n{inc['body']}\n\n"
                    f"المطلوب: {note or 'لخّص الإيميل واكتب ردًا مهنيًا مناسبًا باسم استوديو شفرة.'}")
@@ -369,10 +391,7 @@ def duet_generate(data: DuetGenerate, user: User = Depends(require("useDuet")), 
             f"البيانات:\n{base}\n\n{ask}\n\n"
             'رد بـ JSON بالشكل: {"title": "سطر يوصف الإيميل", "summary": "ملخص الإيميل الوارد إن وجد", "subject": "موضوع الرد", "body": "نص الإيميل كامل"}'
         )
-        to = data.to.strip() or ((inc or {}).get("sender") or "")
-        items = [DuetItem(kind="email", status="draft", title=str(res.get("title", "إيميل"))[:250], body=str(res.get("body", "")),
-                          meta={"to": to[:200], "subject": str(res.get("subject", ""))[:250], "summary": str(res.get("summary", "")), "incoming": inc},
-                          prompt=note, created_by=user.name)]
+    items = _duet_items(data.kind, res, note, user.name, staff, inc, data.to)
 
     for it in items:
         db.add(it)
@@ -463,3 +482,228 @@ def duet_delete(item_id: int, _: User = Depends(require("useDuet")), db: Session
     it = _duet_load(item_id, db)
     db.delete(it)
     db.commit()
+
+
+# ======================================================================
+# Claude connector (MCP) — يربط Claude بالداشبورد بدون مفتاح API ولا تكلفة إضافية.
+# claude.ai > Settings > Connectors > Add custom connector، والرابط: <السيرفر>/mcp/<MCP_SECRET>
+# Streamable HTTP بدون حالة: كل طلب JSON-RPC يرجع رده JSON مباشرة.
+# ======================================================================
+import hmac
+
+from fastapi import Body, Response
+from fastapi.responses import JSONResponse
+
+from .contact import STATUSES as REQUEST_STATUSES
+
+mcp_router = APIRouter(tags=["Claude connector"])
+MCP_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
+MCP_BY = "Claude (connector)"
+
+_PRIORITY = {"type": "string", "enum": ["عالية", "متوسطة", "منخفضة"]}
+_TASK_PROPS = {
+    "title": {"type": "string"},
+    "project": {"type": "string"},
+    "priority": _PRIORITY,
+    "due": {"type": ["string", "null"], "description": "YYYY-MM-DD"},
+    "assignee": {"type": ["string", "null"], "description": "اسم الموظف حرفيًا كما في get_overview، أو null = مفتوحة"},
+    "items": {"type": "array", "items": {"type": "string"}},
+    "reason": {"type": "string"},
+}
+MCP_TOOLS = [
+    {"name": "get_overview", "description": "ملخص الداشبورد: المهام، الفريق، طلبات العملاء، الدخل، الالتزامات، آخر النشاط، وآخر الإيميلات الواردة. اقرأه قبل ما ترد على أي طلب.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "list_requests", "description": "الطلبات اللي كتبها الأونرز في قسم Claude Duet وتنتظر رد (تقرير، مهام مقترحة، إيميل).",
+     "inputSchema": {"type": "object", "properties": {"include_done": {"type": "boolean", "default": False}}}},
+    {"name": "answer_request", "description": "يكتب ردك على طلب من الداشبورد. عبّ report لطلب تقرير، أو tasks لطلب مهام (تنزل بانتظار موافقة الأونر)، أو email لطلب إيميل (مسودة، ما تنرسل إلا بموافقة).",
+     "inputSchema": {"type": "object", "required": ["request_id"], "properties": {
+         "request_id": {"type": "integer"},
+         "report": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}}},
+         "tasks": {"type": "array", "items": {"type": "object", "required": ["title"], "properties": _TASK_PROPS}},
+         "email": {"type": "object", "properties": {"title": {"type": "string"}, "summary": {"type": "string"}, "subject": {"type": "string"}, "body": {"type": "string"}, "to": {"type": "string"}}},
+     }}},
+    {"name": "list_tasks", "description": "مهام الفريق.",
+     "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "enum": ["open", "done", "all"], "default": "open"}}}},
+    {"name": "add_task", "description": "يضيف مهمة. افتراضيًا تنزل في «المهام المقترحة» بانتظار موافقة الأونر؛ direct=true تنزل للموظفين على طول (استخدمه بس لو الأونر طلب كذا صراحة).",
+     "inputSchema": {"type": "object", "required": ["title"], "properties": {**_TASK_PROPS, "direct": {"type": "boolean", "default": False}}}},
+    {"name": "list_client_requests", "description": "طلبات العملاء (من صفحة تواصل أو اللي انضافت كعملاء محتملين).",
+     "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "enum": sorted(REQUEST_STATUSES)}}}},
+    {"name": "add_client_lead", "description": "يضيف عميل محتمل لطلبات العملاء.",
+     "inputSchema": {"type": "object", "required": ["name", "message"], "properties": {
+         "name": {"type": "string"}, "kind": {"type": "string", "description": "site | app | dash | student"},
+         "contact": {"type": "string"}, "message": {"type": "string"}, "notes": {"type": "string"}}}},
+    {"name": "update_client_request", "description": "يغيّر حالة طلب عميل أو يضيف ملاحظة.",
+     "inputSchema": {"type": "object", "required": ["id"], "properties": {
+         "id": {"type": "integer"}, "status": {"type": "string", "enum": sorted(REQUEST_STATUSES)}, "notes": {"type": "string"}}}},
+    {"name": "log_email_status", "description": "يسجل حالة إيميل في قسم الإيميلات (انرسل، رد العميل، ما رد).",
+     "inputSchema": {"type": "object", "required": ["item_id", "status"], "properties": {
+         "item_id": {"type": "integer"}, "status": {"type": "string", "enum": ["sent", "replied", "no_reply"]}, "note": {"type": "string"}}}},
+]
+
+
+def _staff(db: Session) -> list[User]:
+    return db.scalars(select(User).where(User.role.in_(STAFF), User.is_active.is_(True))).all()
+
+
+def _mcp_call(name: str, a: dict, db: Session):
+    if name == "get_overview":
+        return _portal_context(db) + "\n" + _emails_context(db)
+
+    if name == "list_requests":
+        stmt = select(DuetItem).where(DuetItem.kind == "request").order_by(DuetItem.created_at)
+        if not a.get("include_done"):
+            stmt = stmt.where(DuetItem.status == "waiting")
+        return [{"id": r.id, "for": (r.meta or {}).get("for"), "request": r.body, "sources": (r.meta or {}).get("sources"),
+                 "incoming_email": (r.meta or {}).get("incoming"), "to": (r.meta or {}).get("to"), "status": r.status,
+                 "by": r.created_by, "at": r.created_at} for r in db.scalars(stmt).all()]
+
+    if name == "answer_request":
+        req = db.get(DuetItem, int(a["request_id"]))
+        if not req or req.kind != "request":
+            raise ValueError("الطلب غير موجود.")
+        m = req.meta or {}
+        kind = m.get("for")
+        res = {"report": a.get("report"), "task": {"tasks": a.get("tasks")}, "email": a.get("email")}.get(kind)
+        if not res or (kind == "task" and not a.get("tasks")):
+            raise ValueError(f"هذا طلب «{kind}»، عبّ الحقل المناسب له.")
+        items = _duet_items(kind, res, req.body, MCP_BY, _staff(db), m.get("incoming"), (res.get("to") if kind == "email" else "") or m.get("to", ""))
+        for it in items:
+            db.add(it)
+        db.flush()
+        req.status = "done"
+        req.decided_by = MCP_BY
+        req.decided_at = _dt.now(_tz.utc)
+        req.meta = {**m, "result_ids": [it.id for it in items]}
+        log_activity(db, None, "Claude Duet", f"رد على طلب: {req.title}"[:300])
+        db.commit()
+        return {"ok": True, "created": [{"id": it.id, "kind": it.kind, "title": it.title} for it in items]}
+
+    if name == "list_tasks":
+        st = a.get("status") or "open"
+        stmt = select(Task).options(selectinload(Task.items)).order_by(Task.created_at.desc()).limit(100)
+        if st == "open":
+            stmt = stmt.where(Task.completed_at.is_(None))
+        elif st == "done":
+            stmt = stmt.where(Task.completed_at.is_not(None))
+        names = {u.id: u.name for u in _staff(db)}
+        return [{"id": t.id, "title": t.title, "project": t.project, "priority": t.priority, "due": t.due,
+                 "assignee": names.get(t.assignee_id), "done": bool(t.completed_at),
+                 "items": [{"text": i.text, "done": i.done} for i in t.items]} for t in db.scalars(stmt).all()]
+
+    if name == "add_task":
+        staff = _staff(db)
+        if a.get("direct"):
+            it = _duet_items("task", {"tasks": [a]}, "", MCP_BY, staff)[0]
+            m = it.meta
+            task = Task(title=it.title, project=m["project"], priority=m["priority"],
+                        due=_date.fromisoformat(m["due"]) if m["due"] else None, assignee_id=m["assignee"])
+            for text in m["items"]:
+                task.items.append(TaskItem(text=text, done=False))
+            refresh_completion(task)
+            db.add(task)
+            log_activity(db, None, "مهمة جديدة من Claude", task.title)
+            db.commit()
+            return {"ok": True, "task_id": task.id, "assignee_found": m["assignee"] is not None or not a.get("assignee")}
+        items = _duet_items("task", {"tasks": [a]}, "", MCP_BY, staff)
+        db.add(items[0])
+        log_activity(db, None, "Claude Duet", f"مهمة مقترحة: {items[0].title}"[:300])
+        db.commit()
+        return {"ok": True, "suggested_id": items[0].id, "note": "تنتظر موافقة الأونر في قسم Claude Duet"}
+
+    if name == "list_client_requests":
+        stmt = select(ContactRequest).order_by(ContactRequest.created_at.desc()).limit(100)
+        if a.get("status"):
+            stmt = stmt.where(ContactRequest.status == a["status"])
+        return [{"id": r.id, "name": r.name, "kind": r.kind, "status": r.status, "message": r.message,
+                 "notes": r.notes, "at": r.created_at} for r in db.scalars(stmt).all()]
+
+    if name == "add_client_lead":
+        r = ContactRequest(name=str(a["name"]).strip()[:120], kind=(str(a.get("kind") or "site").strip() or "site")[:20],
+                           message=str(a["message"]).strip(), contact=str(a.get("contact") or "").strip()[:200],
+                           notes=str(a.get("notes") or "").strip())
+        db.add(r)
+        log_activity(db, None, "عميل محتمل من Claude", r.name)
+        db.commit()
+        return {"ok": True, "id": r.id}
+
+    if name == "update_client_request":
+        r = db.get(ContactRequest, int(a["id"]))
+        if not r:
+            raise ValueError("الطلب غير موجود.")
+        if a.get("status"):
+            if a["status"] not in REQUEST_STATUSES:
+                raise ValueError("حالة غير معروفة.")
+            r.status = a["status"]
+            r.is_read = True
+        if a.get("notes") is not None:
+            r.notes = str(a["notes"]).strip()
+        log_activity(db, None, "تحديث طلب من Claude", r.name)
+        db.commit()
+        return {"ok": True}
+
+    if name == "log_email_status":
+        it = db.get(DuetItem, int(a["item_id"]))
+        if not it or it.kind != "email":
+            raise ValueError("الإيميل غير موجود.")
+        if a["status"] not in ("sent", "replied", "no_reply"):
+            raise ValueError("حالة غير معروفة.")
+        it.status = a["status"]
+        it.decided_by = it.decided_by or MCP_BY
+        it.decided_at = _dt.now(_tz.utc)
+        if a.get("note"):
+            it.meta = {**(it.meta or {}), "status_note": str(a["note"])[:500]}
+        db.commit()
+        return {"ok": True}
+
+    raise ValueError(f"أداة غير معروفة: {name}")
+
+
+def _mcp_check(secret: str) -> None:
+    s = get_settings()
+    if not s.MCP_SECRET or not hmac.compare_digest(secret, s.MCP_SECRET):
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+def _mcp_handle(msg: dict, db: Session) -> dict | None:
+    mid, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
+    if mid is None:  # notification
+        return None
+    ok = lambda result: {"jsonrpc": "2.0", "id": mid, "result": result}
+    if method == "initialize":
+        v = params.get("protocolVersion")
+        return ok({"protocolVersion": v if v in MCP_VERSIONS else MCP_VERSIONS[0],
+                   "capabilities": {"tools": {}},
+                   "serverInfo": {"name": "shafra-dashboard", "version": "1.0.0"},
+                   "instructions": "داشبورد استوديو شفرة. اقرأ get_overview أولًا. أي شي ينزل للموظفين أو يطلع لعميل ينتظر موافقة الأونر إلا لو طلب غير كذا صراحة."})
+    if method == "ping":
+        return ok({})
+    if method == "tools/list":
+        return ok({"tools": MCP_TOOLS})
+    if method == "tools/call":
+        try:
+            out = _mcp_call(str(params.get("name")), params.get("arguments") or {}, db)
+            text = out if isinstance(out, str) else json.dumps(out, ensure_ascii=False, default=str)
+            return ok({"content": [{"type": "text", "text": text}]})
+        except HTTPException as e:
+            db.rollback()
+            return ok({"content": [{"type": "text", "text": str(e.detail)}], "isError": True})
+        except (ValueError, KeyError, TypeError) as e:
+            db.rollback()
+            return ok({"content": [{"type": "text", "text": f"مدخلات غلط: {e}"}], "isError": True})
+    return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"Method not found: {method}"}}
+
+
+@mcp_router.post("/mcp/{secret}", include_in_schema=False)
+def mcp_post(secret: str, payload: dict | list = Body(...), db: Session = Depends(get_db)):
+    _mcp_check(secret)
+    if isinstance(payload, list):
+        out = [r for r in (_mcp_handle(m, db) for m in payload if isinstance(m, dict)) if r]
+        return JSONResponse(out) if out else Response(status_code=202)
+    out = _mcp_handle(payload, db)
+    return JSONResponse(out) if out else Response(status_code=202)
+
+
+@mcp_router.get("/mcp/{secret}", include_in_schema=False)
+def mcp_get(secret: str):
+    _mcp_check(secret)
+    return Response(status_code=405, headers={"Allow": "POST"})

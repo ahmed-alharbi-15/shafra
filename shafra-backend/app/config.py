@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     # Claude Duet (مساعد الأونرز): مفتاح Claude API يتحط في متغيرات البيئة على Render فقط
     ANTHROPIC_API_KEY: str = ""
     CLAUDE_MODEL: str = "claude-sonnet-4-5"
+    # ربط Claude كـ connector (مجاني ضمن اشتراكك): نص سري طويل، رابط الـ connector يصير /mcp/<MCP_SECRET>
+    MCP_SECRET: str = ""
 
     @property
     def database_url(self) -> str:
