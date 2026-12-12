@@ -328,7 +328,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
         (t.project.indexOf(IDEA) === 0 ? '<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:#3A2E14;color:#FFB547">فكرة · ' + esc(t.project.slice(IDEA.length)) + '</span>' : '<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:#1E2228;color:#C9CED6">' + esc(t.project) + '</span>') +
         '<span style="font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid ' + D.statusColor[st] + ';color:' + D.statusColor[st] + '">' + D.statusLabel[st] + '</span>' +
         '<span style="font-size:12px;color:' + D.prioColor[t.priority] + '">أولوية ' + t.priority + '</span></div>' +
-        '<h2 style="margin:0;font-size:19px;font-weight:600">' + esc(t.title) + '</h2></div>' +
+        '<h2 style="margin:0;font-size:19px;font-weight:600">' + esc(t.title) + '</h2>' +
+        (/^https?:\/\//i.test(t.link || '') ? '<a href="' + esc(t.link) + '" target="_blank" rel="noopener" dir="ltr" style="align-self:flex-start;max-width:100%;font-size:13px;color:#6AA8FF;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(t.link.replace(/^https?:\/\//i, '')) + ' ↗</a>' : '') + '</div>' +
         '<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">' +
         '<div style="display:flex;flex-direction:column;gap:6px;width:150px">' +
         '<div style="display:flex;justify-content:space-between;font-size:12px;color:#9AA1AC"><span>الإنجاز</span><span class="mono">' + doneCount + '/' + total + '</span></div>' +

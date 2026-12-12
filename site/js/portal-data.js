@@ -57,7 +57,8 @@ const PortalData = {
       id: String(t.id), title: t.title, project: t.project, due: t.due || '', priority: t.priority,
       assignee: t.assignee == null ? null : String(t.assignee),
       assignee2: t.assignee2 == null ? null : String(t.assignee2),
-      items: (t.items || []).map((i) => ({ text: i.text, done: !!i.done }))
+      items: (t.items || []).map((i) => ({ text: i.text, done: !!i.done })),
+      link: t.link || ''
     };
   },
   _money(e) { return { id: e.id, name: e.name, cat: e.cat, amount: Number(e.amount), month: e.month, client: e.client || '', paid: e.paid !== false }; },

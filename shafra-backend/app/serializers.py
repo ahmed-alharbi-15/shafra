@@ -39,6 +39,7 @@ def task_out(task: Task) -> TaskOut:
         items=[ItemOut.model_validate(i) for i in task.items],
         completed_at=task.completed_at,
         created_at=task.created_at,
+        link=task.link,
     )
 
 

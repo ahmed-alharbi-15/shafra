@@ -39,6 +39,8 @@ def migrate_schema() -> None:
             conn.execute(text(f"ALTER TABLE tasks ADD COLUMN seen_at {ts}"))
         if "seen_by" not in task_cols:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN seen_by VARCHAR(120) DEFAULT ''"))
+        if "link" not in task_cols:
+            conn.execute(text("ALTER TABLE tasks ADD COLUMN link VARCHAR(500)"))
         if "last_login_at" not in cols:
             conn.execute(text(f"ALTER TABLE users ADD COLUMN last_login_at {ts}"))
         if "is_active" not in cols:

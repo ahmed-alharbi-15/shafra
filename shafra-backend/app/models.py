@@ -57,6 +57,7 @@ class Task(Base):
     assignee2_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # أول مرة شافها المسؤول
     seen_by: Mapped[str] = mapped_column(String(120), default="")
+    link: Mapped[str | None] = mapped_column(String(500), nullable=True)  # رابط الموقع (اختياري)
     completed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

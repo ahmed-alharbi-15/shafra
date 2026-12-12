@@ -448,7 +448,7 @@
           <button type="button" class="dt-btn" data-tf="approved">المعتمدة</button>
           <button type="button" class="dt-btn" data-tf="rejected">المرفوضة</button>
         </div>
-        <div id="dt-list-task" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px"></div>
+        <div id="dt-list-task" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: stretch"></div>
       </div>
 
       <div data-dt-panel="report" style="display: none; flex-direction: column; gap: 16px">
@@ -1147,7 +1147,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if (!rows.length) { el.innerHTML = wait + (wait ? '' : '<p style="grid-column:1/-1;margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">' + (tf === 'pending' ? 'ما فيه مهام تنتظر موافقتكم. اطلب من Claude يقترح مهام من الفورم فوق.' : 'ما فيه شي هنا.') + '</p>'); return; }
     el.innerHTML = wait + rows.map(function (t) {
       var m = t.meta || {}, pc = PRC[m.priority] || '#9AA1AC';
-      var why = t.body ? '<p style="margin:0;padding:10px 12px;border-radius:10px;background:#101317;font-size:13px;color:#9AA1AC;line-height:1.7"><strong style="color:#C9CED6;font-weight:600">ليش: </strong>' + esc(t.body) + '</p>' : '';
+      var why = t.body ? '<p style="margin:0;padding:10px 12px;border-radius:10px;background:#101317;font-size:13px;color:#9AA1AC;line-height:1.7;height:66px;overflow-y:auto;overflow-wrap:anywhere;box-sizing:border-box"><strong style="color:#C9CED6;font-weight:600">ليش: </strong>' + esc(t.body) + '</p>' : '';
       var top = function (chip, chipColor, chipBg) {
         return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="dt-chip" style="color:' + chipColor + ';background:' + chipBg + ';font-weight:600">' + chip + '</span><span style="font-size:12px;color:#8C939E">' + when(t.created_at) + '</span></div>';
       };
@@ -1158,15 +1158,16 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
         return '<article style="padding:18px;background:#15181D;border:1px solid ' + L.c + '55;border-inline-start:4px solid ' + L.c + ';border-radius:16px;display:flex;flex-direction:column;gap:12px">' + top(L.t, L.c, L.bg) +
           '<h3 style="margin:0;font-size:17px;font-weight:700">' + esc(t.title) + '</h3>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px"><span class="dt-chip">' + esc(m.project || 'عام') + '</span><span class="dt-chip" style="color:' + pc + '">' + esc(m.priority || 'متوسطة') + '</span><span class="dt-chip">' + esc(lv.assignee_name || nameOf(m.assignee)) + '</span></div>' +
+          (/^https?:\/\//i.test(m.url || '') ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener" dir="ltr" style="font-size:13px;color:#6AA8FF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(m.url.replace(/^https?:\/\//i, '')) + ' ↗</a>' : '') +
           '<span style="font-size:13px;color:' + di.color + '">' + di.text + '</span>' +
           (lv.state !== 'deleted' ? '<div style="display:flex;flex-direction:column;gap:6px"><div style="height:6px;border-radius:99px;background:#1E2228;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:' + L.c + ';border-radius:99px;transition:width .3s"></div></div><span style="font-size:12px;color:#9AA1AC">' + (tot ? dn + ' من ' + tot + ' بنود' : (lv.state === 'done' ? 'مكتملة' : 'بدون بنود')) + (sub ? ' · ' + sub : '') + '</span></div>' : '') +
-          '<div><button type="button" class="dt-btn dt-no" data-del="' + t.id + '">إخفاء من هنا</button></div></article>';
+          '<div style="margin-top:auto"><button type="button" class="dt-btn dt-no" data-del="' + t.id + '">إخفاء من هنا</button></div></article>';
       }
       if (t.status !== 'pending') {
         return '<article style="padding:18px;background:#15181D;border:1px solid #262A31;border-inline-start:4px solid #5A2E33;border-radius:16px;display:flex;flex-direction:column;gap:10px;opacity:.85">' + top('مرفوضة', '#FF8A8A', 'rgba(255,107,107,.10)') +
           '<h3 style="margin:0;font-size:16px;font-weight:600">' + esc(t.title) + '</h3>' + why +
           (t.decided_by ? '<span style="font-size:12px;color:#8C939E">رفضها ' + esc(t.decided_by) + '</span>' : '') +
-          '<div><button type="button" class="dt-btn dt-no" data-del="' + t.id + '">حذف</button></div></article>';
+          '<div style="margin-top:auto"><button type="button" class="dt-btn dt-no" data-del="' + t.id + '">حذف</button></div></article>';
       }
       var di2 = dueInfo(m.due);
       return '<article data-id="' + t.id + '" style="padding:18px;background:#15181D;border:1px solid #3A4A1C;border-inline-start:4px solid var(--accent);border-radius:16px;display:flex;flex-direction:column;gap:12px">' + top('بانتظار موافقتكم', 'var(--accent)', 'rgba(184,243,74,.10)') +
@@ -1177,8 +1178,9 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
           '<label style="display:flex;flex-direction:column;gap:6px">' + lbl('الموعد') + '<input class="dt-in" data-f="due" type="date" dir="ltr" style="color-scheme:dark" value="' + esc(m.due || '') + '"><span data-due-hint style="font-size:12px;color:' + di2.color + '">' + di2.text + '</span></label>' +
           '<label style="display:flex;flex-direction:column;gap:6px">' + lbl('المسؤول') + '<select class="dt-in" data-f="assignee">' + staffOptions(m.assignee) + '</select></label>' +
         '</div>' +
-        '<label style="display:flex;flex-direction:column;gap:6px">' + lbl('البنود (بند في كل سطر)') + '<textarea class="dt-ta" data-f="items" rows="3">' + esc((m.items || []).join('\n')) + '</textarea></label>' + why +
-        '<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="dt-btn dt-ok" data-approve="' + t.id + '">اعتماد وإرسال للموظفين</button><button type="button" class="dt-btn" data-reject="' + t.id + '">رفض</button><button type="button" class="dt-btn dt-no" data-del="' + t.id + '">حذف</button></div></article>';
+        '<label style="display:flex;flex-direction:column;gap:6px">' + lbl('رابط الموقع (اختياري)') + '<input class="dt-in" data-f="url" type="url" dir="ltr" maxlength="500" inputmode="url" placeholder="https://example.com" value="' + esc(m.url || '') + '"></label>' +
+        '<label style="display:flex;flex-direction:column;gap:6px">' + lbl('البنود (بند في كل سطر)') + '<textarea class="dt-ta" data-f="items" rows="4" style="height:112px;resize:none;overflow-y:auto">' + esc((m.items || []).join('\n')) + '</textarea></label>' + why +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:4px"><button type="button" class="dt-btn dt-ok" data-approve="' + t.id + '">اعتماد وإرسال للموظفين</button><button type="button" class="dt-btn" data-reject="' + t.id + '">رفض</button><button type="button" class="dt-btn dt-no" data-del="' + t.id + '">حذف</button></div></article>';
     }).join('');
   }
   // تحديث نص الموعد بالعربي وهو يغيّر التاريخ
@@ -1253,7 +1255,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if (b.dataset.approve) {
       var f = fields(card);
       if (!f.title.trim()) { showErr('عنوان المهمة فاضي.'); return; }
-      act(Auth.request('/api/duet/' + b.dataset.approve, { method: 'PATCH', body: { title: f.title.trim(), meta: { project: f.project.trim() || 'عام', priority: f.priority, due: f.due || null, assignee: f.assignee ? parseInt(f.assignee, 10) : null, items: f.items.split('\n').map(function (s) { return s.trim(); }).filter(Boolean) } } })
+      act(Auth.request('/api/duet/' + b.dataset.approve, { method: 'PATCH', body: { title: f.title.trim(), meta: { project: f.project.trim() || 'عام', priority: f.priority, due: f.due || null, assignee: f.assignee ? parseInt(f.assignee, 10) : null, items: f.items.split('\n').map(function (s) { return s.trim(); }).filter(Boolean), url: (f.url || '').trim() || null } } })
         .then(function () { return Auth.request('/api/duet/' + b.dataset.approve + '/approve', { method: 'POST' }); }));
     } else if (b.dataset.reject) {
       act(Auth.request('/api/duet/' + b.dataset.reject + '/reject', { method: 'POST' }));

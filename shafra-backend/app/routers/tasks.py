@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -25,6 +27,18 @@ def _check_assignee(assignee_id: int | None, db: Session) -> None:
     u = db.get(User, assignee_id)
     if not u or u.role not in STAFF:
         raise HTTPException(status_code=400, detail="الموظف المحدد غير موجود.")
+
+
+def clean_link(v) -> str | None:
+    """رابط الموقع: اختياري، ولازم يكون http/https (نضيف https:// لو ناقص)"""
+    v = str(v or "").strip()
+    if not v:
+        return None
+    if not re.match(r"^https?://", v, re.I):
+        if re.match(r"^[a-z][a-z0-9+.-]*:", v, re.I) and not re.match(r"^[^:/]+:\d+", v):
+            return None  # بروتوكول ثاني (javascript: وغيره) مرفوض
+        v = "https://" + v.lstrip("/")
+    return v[:500] if re.match(r"^https?://[^\s<>\"']+$", v, re.I) else None
 
 
 def _can_work(task: Task, user: User) -> None:
@@ -70,6 +84,7 @@ def create_task(data: TaskCreate, background: BackgroundTasks, user: User = Depe
         priority=data.priority,
         assignee_id=data.assignee,
         assignee2_id=data.assignee2 if data.assignee is not None else None,
+        link=clean_link(data.link),
     )
     for it in data.items:
         text = (it if isinstance(it, str) else it.text).strip()
@@ -94,6 +109,8 @@ def patch_task(task_id: int, data: TaskPatch, background: BackgroundTasks, user:
     if "assignee2" in values:
         _check_assignee(values["assignee2"], db)
         task.assignee2_id = values.pop("assignee2")
+    if "link" in values:
+        task.link = clean_link(values.pop("link"))
     if task.assignee_id is None:
         task.assignee2_id = None
     elif task.assignee2_id == task.assignee_id:
@@ -363,7 +380,7 @@ def _duet_items(kind: str, res: dict, note: str, by: str, staff: list, inc: dict
             items.append(DuetItem(
                 kind="task", status="pending", title=str(t.get("title") or "مهمة")[:200], body=str(t.get("reason", "")),
                 meta={"project": str(t.get("project") or "عام")[:150], "priority": pr, "due": due,
-                      "assignee": by_name.get(str(t.get("assignee") or "").strip()), "items": [str(x)[:300] for x in (t.get("items") or [])][:15]},
+                      "assignee": by_name.get(str(t.get("assignee") or "").strip()), "items": [str(x)[:300] for x in (t.get("items") or [])][:15], "url": clean_link(t.get("url"))},
                 prompt=note, created_by=by,
             ))
         if not items:
@@ -463,7 +480,7 @@ def duet_approve(item_id: int, background: BackgroundTasks, user: User = Depends
             due = None
         task = Task(title=(it.title or "مهمة").strip()[:200], project=(m.get("project") or "عام")[:150],
                     priority=m.get("priority") if m.get("priority") in ("عالية", "متوسطة", "منخفضة") else "متوسطة",
-                    due=due, assignee_id=m.get("assignee"))
+                    due=due, assignee_id=m.get("assignee"), link=clean_link(m.get("url")))
         for text in m.get("items") or []:
             if str(text).strip():
                 task.items.append(TaskItem(text=str(text).strip()[:300], done=False))
@@ -541,6 +558,7 @@ _TASK_PROPS = {
     "assignee": {"type": ["string", "null"], "description": "اسم الموظف حرفيًا كما في get_overview، أو null = مفتوحة"},
     "items": {"type": "array", "items": {"type": "string"}},
     "reason": {"type": "string"},
+    "url": {"type": ["string", "null"], "description": "رابط موقع العميل أو المشروع (اختياري)"},
 }
 MCP_TOOLS = [
     {"name": "get_overview", "description": "ملخص الداشبورد: المهام، الفريق، طلبات العملاء، الدخل، الالتزامات، آخر النشاط، وآخر الإيميلات الواردة. اقرأه قبل ما ترد على أي طلب.",
@@ -619,7 +637,7 @@ def _mcp_call(name: str, a: dict, db: Session):
             stmt = stmt.where(Task.completed_at.is_not(None))
         names = {u.id: u.name for u in _staff(db)}
         return [{"id": t.id, "title": t.title, "project": t.project, "priority": t.priority, "due": t.due,
-                 "assignee": names.get(t.assignee_id), "done": bool(t.completed_at),
+                 "assignee": names.get(t.assignee_id), "done": bool(t.completed_at), "link": t.link,
                  "items": [{"text": i.text, "done": i.done} for i in t.items]} for t in db.scalars(stmt).all()]
 
     if name == "add_task":
@@ -628,7 +646,7 @@ def _mcp_call(name: str, a: dict, db: Session):
             it = _duet_items("task", {"tasks": [a]}, "", MCP_BY, staff)[0]
             m = it.meta
             task = Task(title=it.title, project=m["project"], priority=m["priority"],
-                        due=_date.fromisoformat(m["due"]) if m["due"] else None, assignee_id=m["assignee"])
+                        due=_date.fromisoformat(m["due"]) if m["due"] else None, assignee_id=m["assignee"], link=m.get("url"))
             for text in m["items"]:
                 task.items.append(TaskItem(text=text, done=False))
             refresh_completion(task)

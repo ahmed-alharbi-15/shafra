@@ -171,6 +171,7 @@ class TaskCreate(BaseModel):
     assignee: int | None = None
     assignee2: int | None = None
     items: list[str | ItemOut] = []
+    link: str | None = Field(default=None, max_length=500)
 
 
 class TaskPatch(BaseModel):
@@ -180,6 +181,7 @@ class TaskPatch(BaseModel):
     priority: Priority | None = None
     assignee: int | None = None
     assignee2: int | None = None
+    link: str | None = Field(default=None, max_length=500)
 
 
 class ItemIn(BaseModel):
@@ -202,6 +204,7 @@ class TaskOut(BaseModel):
     items: list[ItemOut]
     completed_at: date | None
     created_at: datetime
+    link: str | None = None
 
 
 # ---------- Income ----------
