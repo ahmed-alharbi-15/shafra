@@ -26,6 +26,7 @@ const Auth = (function () {
     viewPortal:   ['owner', 'admin', 'moderator', 'employee'],
     viewAccounts: ['owner', 'admin'],
     viewObligations: ['owner'],
+    useDuet: ['owner'],
     viewRequests: ['owner', 'admin', 'moderator', 'employee'], // طلبات العملاء
     viewAllTasks: ['owner', 'admin', 'moderator'],
     createTask:   ['owner', 'admin', 'moderator'], // يضيف مهمة جديدة

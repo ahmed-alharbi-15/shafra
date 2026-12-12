@@ -26,6 +26,7 @@ PERMS = {
     "deleteTask": ("owner", "admin", "moderator"),
     "claimTask": ("owner", "admin", "moderator", "employee"),
     "viewObligations": ("owner",),  # التزامات الشركة: الأونر بس
+    "useDuet": ("owner",),  # Claude Duet: الأونرز بس
     "seePhones": ("owner",),
     "manageRoles": ("owner",),
 }

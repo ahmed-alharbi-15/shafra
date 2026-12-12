@@ -236,6 +236,43 @@ class IncomeOut(BaseModel):
     created_at: datetime
 
 
+# ---------- Claude Duet ----------
+class DuetIncoming(BaseModel):
+    sender: str = Field(default="", max_length=200)
+    subject: str = Field(default="", max_length=250)
+    body: str = Field(default="", max_length=12000)
+
+
+class DuetGenerate(BaseModel):
+    kind: Literal["report", "email", "task"]
+    prompt: str = Field(default="", max_length=4000)
+    sources: list[Literal["portal", "emails", "notes"]] = ["portal", "notes"]
+    incoming: DuetIncoming | None = None  # إيميل وارد يلصقه الأونر (لين ينربط صندوق الوارد)
+    to: str = Field(default="", max_length=200)
+
+
+class DuetPatch(BaseModel):
+    title: str | None = Field(default=None, max_length=250)
+    body: str | None = Field(default=None, max_length=20000)
+    meta: dict | None = None
+
+
+class DuetOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: str
+    status: str
+    title: str = ""
+    body: str = ""
+    meta: dict = {}
+    prompt: str = ""
+    created_by: str = ""
+    decided_by: str = ""
+    created_at: datetime
+    decided_at: datetime | None = None
+
+
 # ---------- Obligations ----------
 Period = Literal["monthly", "yearly", "once"]
 

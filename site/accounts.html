@@ -130,6 +130,7 @@
       <button type="button" role="tab" class="acc-tab" data-acc-tab="overview" id="overview-tab">نظرة عامة</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="requests-admin" id="requests-tab">طلبات العملاء</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="income-admin" id="income-tab">الحسابات والدخل</button>
+      <button type="button" role="tab" class="acc-tab" data-acc-tab="duet-admin" id="duet-tab">Claude Duet</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="obligations-admin" id="obligations-tab">الالتزامات</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="works-admin" id="works-tab">الأعمال المعروضة</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="activity-admin" id="activity-tab">سجل النشاط</button>
@@ -402,6 +403,86 @@
       </form>
       <div id="ob-groups" style="display: flex; flex-direction: column; gap: 28px"></div>
       <p id="ob-empty" style="display: none; margin: 0; padding: 36px 20px; text-align: center; color: #9AA1AC; background: #15181D; border: 1px dashed #333943; border-radius: 16px">ما فيه التزامات للحين. أضف أول التزام من الفورم فوق.</p>
+    </section>
+    <section id="duet-admin" aria-labelledby="duet-h" style="display: flex; flex-direction: column; gap: 18px">
+      <style>
+        .dt-tab{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #333943;background:transparent;color:#C9CED6;font-family:inherit;font-size:14.5px;cursor:pointer}
+        .dt-tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#0D0F12;font-weight:700}
+        .dt-btn{min-height:40px;padding:0 14px;border-radius:9px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-size:13.5px;font-family:inherit;cursor:pointer}
+        .dt-btn:hover{border-color:#4A5260}
+        .dt-ok{background:var(--accent);border-color:var(--accent);color:#0D0F12;font-weight:600}
+        .dt-no{color:#FF8A8A;border-color:#5A2E33}
+        .dt-chip{font-size:12px;padding:3px 10px;border-radius:99px;background:#1E2228;color:#C9CED6}
+        .dt-in{min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box}
+        .dt-ta{padding: 12px 14px; border-radius: 10px; border: 1px solid #333943; background: #0F1215; color: #F2F3F5; font-size: 15px; font-family: inherit; width: 100%; box-sizing: border-box; resize: vertical; line-height: 1.7}
+        .dt-body{white-space:pre-wrap;line-height:1.9;color:#D7DBE1;font-size:15px;margin:0}
+      </style>
+      <div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> للأونرز بس</p>
+          <h2 id="duet-h" style="margin: 0; font-size: 22px; font-weight: 700">Claude Duet</h2>
+          <p style="margin: 0; color: #9AA1AC; font-size: 14px">يكتب التقارير ومسودات الإيميلات ويقترح المهام. ما ينزل شي للموظفين ولا يطلع إيميل إلا بموافقتكم.</p>
+        </div>
+        <span id="dt-status" class="dt-chip" style="padding: 6px 12px"></span>
+      </div>
+      <div role="tablist" aria-label="أقسام Claude Duet" style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button type="button" role="tab" class="dt-tab" data-dt="task" aria-selected="true">المهام المقترحة <span id="dt-pending" class="mono"></span></button>
+        <button type="button" role="tab" class="dt-tab" data-dt="report" aria-selected="false">التقارير</button>
+        <button type="button" role="tab" class="dt-tab" data-dt="email" aria-selected="false">الإيميلات</button>
+      </div>
+      <p id="dt-err" role="alert" style="display: none; margin: 0; padding: 12px 14px; border-radius: 10px; background: rgba(255,181,71,.08); border: 1px solid rgba(255,181,71,.3); color: #FFB547; font-size: 14px"></p>
+
+      <div data-dt-panel="task" style="display: flex; flex-direction: column; gap: 16px">
+        <form class="dt-form" data-kind="task" style="padding: 20px; background: #15181D; border: 1px solid #262A31; border-radius: 16px; display: flex; flex-direction: column; gap: 14px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">وش تبغى Claude يرتّب من مهام؟
+            <textarea name="prompt" rows="3" class="dt-ta" placeholder="مثلاً: عندنا طلب موقع مطعم جديد، قسّم الشغل على الفريق حسب مجالاتهم"></textarea>
+          </label>
+          <div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 13.5px; color: #C9CED6"><span style="color: #9AA1AC">يعتمد على:</span>
+            <label style="display: inline-flex; gap: 6px; align-items: center; min-height: 32px"><input type="checkbox" name="task-src" value="portal" checked> بيانات البوابة</label>
+            <label style="display: inline-flex; gap: 6px; align-items: center; min-height: 32px"><input type="checkbox" name="task-src" value="emails"> الإيميلات</label>
+            <label style="display: inline-flex; gap: 6px; align-items: center; min-height: 32px"><input type="checkbox" name="task-src" value="notes" checked> ملاحظاتي</label></div>
+          <div><button type="submit" style="min-height: 44px; padding: 0 22px; border-radius: 10px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 15px; font-family: inherit; cursor: pointer">اقترح مهام</button></div>
+        </form>
+        <div role="group" aria-label="فلترة المهام" style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="button" class="dt-btn dt-ok" data-tf="pending">بانتظار الموافقة</button>
+          <button type="button" class="dt-btn" data-tf="approved">المعتمدة</button>
+          <button type="button" class="dt-btn" data-tf="rejected">المرفوضة</button>
+        </div>
+        <div id="dt-list-task" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px"></div>
+      </div>
+
+      <div data-dt-panel="report" style="display: none; flex-direction: column; gap: 16px">
+        <form class="dt-form" data-kind="report" style="padding: 20px; background: #15181D; border: 1px solid #262A31; border-radius: 16px; display: flex; flex-direction: column; gap: 14px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">وش تبغى في التقرير؟
+            <textarea name="prompt" rows="3" class="dt-ta" placeholder="مثلاً: تقرير أسبوعي عن المهام المتأخرة وضغط الشغل على الفريق والدخل"></textarea>
+          </label>
+          <div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 13.5px; color: #C9CED6"><span style="color: #9AA1AC">يعتمد على:</span>
+            <label style="display: inline-flex; gap: 6px; align-items: center; min-height: 32px"><input type="checkbox" name="report-src" value="portal" checked> بيانات البوابة</label>
+            <label style="display: inline-flex; gap: 6px; align-items: center; min-height: 32px"><input type="checkbox" name="report-src" value="emails"> الإيميلات</label>
+            <label style="display: inline-flex; gap: 6px; align-items: center; min-height: 32px"><input type="checkbox" name="report-src" value="notes" checked> ملاحظاتي</label></div>
+          <div><button type="submit" style="min-height: 44px; padding: 0 22px; border-radius: 10px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 15px; font-family: inherit; cursor: pointer">اكتب التقرير</button></div>
+        </form>
+        <div id="dt-list-report" style="display: flex; flex-direction: column; gap: 12px"></div>
+      </div>
+
+      <div data-dt-panel="email" style="display: none; flex-direction: column; gap: 16px">
+        <form class="dt-form" data-kind="email" style="padding: 20px; background: #15181D; border: 1px solid #262A31; border-radius: 16px; display: flex; flex-direction: column; gap: 14px">
+          <p style="margin: 0; color: #9AA1AC; font-size: 13.5px">لو عندك إيميل وصلكم الصقه هنا وClaude يلخصه ويكتب رد. أو خلّه فاضي واطلب إيميل جديد.</p>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">من (اختياري)<input name="sender" type="text" maxlength="200" dir="ltr" class="dt-in" placeholder="client@example.com"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">موضوع الإيميل الوارد (اختياري)<input name="subject" type="text" maxlength="250" class="dt-in"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">يرسل إلى<input name="to" type="email" maxlength="200" dir="ltr" class="dt-in" placeholder="يتعبى تلقائي من المرسل"></label>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">نص الإيميل الوارد (اختياري)<textarea name="body" rows="4" class="dt-ta"></textarea></label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">وش تبغى Claude يكتب؟<textarea name="prompt" rows="2" class="dt-ta" placeholder="مثلاً: رد بلطف واطلب منه موعد مكالمة، أو اكتب عرض سعر لشركة"></textarea></label>
+          <div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 13.5px; color: #C9CED6"><span style="color: #9AA1AC">يعتمد على:</span>
+            <label style="display: inline-flex; gap: 6px; align-items: center; min-height: 32px"><input type="checkbox" name="email-src" value="portal" checked> بيانات البوابة</label>
+            <label style="display: inline-flex; gap: 6px; align-items: center; min-height: 32px"><input type="checkbox" name="email-src" value="emails"> الإيميلات</label>
+            <label style="display: inline-flex; gap: 6px; align-items: center; min-height: 32px"><input type="checkbox" name="email-src" value="notes" checked> ملاحظاتي</label></div>
+          <div><button type="submit" style="min-height: 44px; padding: 0 22px; border-radius: 10px; border: 0; background: var(--accent); color: #0D0F12; font-weight: 600; font-size: 15px; font-family: inherit; cursor: pointer">اكتب المسودة</button></div>
+        </form>
+        <div id="dt-list-email" style="display: flex; flex-direction: column; gap: 12px"></div>
+      </div>
     </section>
     <section id="activity-admin" aria-labelledby="activity-h" style="display: flex; flex-direction: column; gap: 12px">
       <div style="display: flex; flex-direction: column; gap: 4px">
@@ -1001,24 +1082,175 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   updHint(); load();
 })();
 </script>
+<script>
+/* Claude Duet — للأونرز بس. السيرفر يتحقق من الرتبة، ولا شي ينزل للموظفين أو يطلع إيميل إلا بموافقة Owner */
+(function () {
+  var box = document.getElementById('duet-admin');
+  var me = Auth.current();
+  if (!box || !me || !Auth.can('useDuet', me)) return;
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function when(d) { try { var x = new Date(d); return x.getDate() + '/' + (x.getMonth() + 1) + '/' + x.getFullYear() + ' ' + String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); } catch (e) { return ''; } }
+  var errEl = document.getElementById('dt-err');
+  function showErr(m) { errEl.textContent = m || ''; errEl.style.display = m ? 'block' : 'none'; }
+  var items = [], people = [], tf = 'pending', current = 'task';
+  var ST = { pending: 'بانتظار الموافقة', approved: 'معتمدة ونزلت للموظفين', rejected: 'مرفوضة', draft: 'مسودة', sent: 'انرسل', ready: 'جاهز' };
+
+  function setTab(k) {
+    current = k;
+    box.querySelectorAll('[data-dt]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.dt === k ? 'true' : 'false'); });
+    box.querySelectorAll('[data-dt-panel]').forEach(function (p) { p.style.display = p.dataset.dtPanel === k ? 'flex' : 'none'; });
+    showErr('');
+  }
+  box.querySelectorAll('[data-dt]').forEach(function (b) { b.addEventListener('click', function () { setTab(b.dataset.dt); }); });
+  box.querySelectorAll('[data-tf]').forEach(function (b) { b.addEventListener('click', function () { tf = b.dataset.tf; box.querySelectorAll('[data-tf]').forEach(function (x) { x.classList.toggle('dt-ok', x === b); }); renderTasks(); }); });
+
+  function staffOptions(sel) {
+    return '<option value="">بدون مسؤول (مفتوحة لأي موظف)</option>' + people.map(function (p) { return '<option value="' + p.id + '"' + (String(sel) === String(p.id) ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('');
+  }
+  function nameOf(id) { var p = people.filter(function (x) { return String(x.id) === String(id); })[0]; return p ? p.name : 'بدون مسؤول'; }
+
+  function renderTasks() {
+    var list = items.filter(function (i) { return i.kind === 'task'; });
+    var pend = list.filter(function (i) { return i.status === 'pending'; }).length;
+    document.getElementById('dt-pending').textContent = pend ? '(' + pend + ')' : '';
+    var rows = list.filter(function (i) { return i.status === tf; });
+    var el = document.getElementById('dt-list-task');
+    if (!rows.length) { el.innerHTML = '<p style="grid-column:1/-1;margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">' + (tf === 'pending' ? 'ما فيه مهام تنتظر موافقتكم. اطلب من Claude يقترح مهام من الفورم فوق.' : 'ما فيه شي هنا.') + '</p>'; return; }
+    el.innerHTML = rows.map(function (t) {
+      var m = t.meta || {};
+      var head = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="dt-chip">' + ST[t.status] + '</span><span style="font-size:12px;color:#8C939E">' + when(t.created_at) + '</span></div>';
+      var why = t.body ? '<p style="margin:0;font-size:13px;color:#9AA1AC;line-height:1.7"><strong style="color:#C9CED6;font-weight:600">ليش: </strong>' + esc(t.body) + '</p>' : '';
+      if (t.status !== 'pending') {
+        return '<article style="padding:18px;background:#15181D;border:1px solid #262A31;border-radius:16px;display:flex;flex-direction:column;gap:10px">' + head +
+          '<h3 style="margin:0;font-size:16px;font-weight:600">' + esc(t.title) + '</h3><span style="font-size:13px;color:#9AA1AC">' + esc(m.project || 'عام') + ' · ' + esc(m.priority || '') + ' · ' + esc(nameOf(m.assignee)) + (m.due ? ' · ' + esc(m.due) : '') + '</span>' + why +
+          (t.decided_by ? '<span style="font-size:12px;color:#8C939E">قرار: ' + esc(t.decided_by) + '</span>' : '') +
+          '<div><button type="button" class="dt-btn dt-no" data-del="' + t.id + '">حذف من القائمة</button></div></article>';
+      }
+      return '<article data-id="' + t.id + '" style="padding:18px;background:#15181D;border:1px solid #3A4A1C;border-radius:16px;display:flex;flex-direction:column;gap:10px">' + head +
+        '<input class="dt-in" data-f="title" maxlength="200" value="' + esc(t.title) + '" aria-label="عنوان المهمة" style="font-weight:600">' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+          '<input class="dt-in" data-f="project" maxlength="150" value="' + esc(m.project || '') + '" placeholder="المشروع" aria-label="المشروع">' +
+          '<select class="dt-in" data-f="priority" aria-label="الأولوية">' + ['عالية', 'متوسطة', 'منخفضة'].map(function (p) { return '<option' + (m.priority === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select>' +
+          '<input class="dt-in" data-f="due" type="date" dir="ltr" style="color-scheme:dark" value="' + esc(m.due || '') + '" aria-label="الموعد">' +
+          '<select class="dt-in" data-f="assignee" aria-label="المسؤول">' + staffOptions(m.assignee) + '</select>' +
+        '</div>' +
+        '<textarea class="dt-ta" data-f="items" rows="3" aria-label="البنود" placeholder="بند في كل سطر">' + esc((m.items || []).join('\n')) + '</textarea>' + why +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="dt-btn dt-ok" data-approve="' + t.id + '">اعتماد وإرسال للموظفين</button><button type="button" class="dt-btn" data-reject="' + t.id + '">رفض</button><button type="button" class="dt-btn dt-no" data-del="' + t.id + '">حذف</button></div></article>';
+    }).join('');
+  }
+
+  function renderReports() {
+    var rows = items.filter(function (i) { return i.kind === 'report'; });
+    document.getElementById('dt-list-report').innerHTML = rows.length ? rows.map(function (r, k) {
+      return '<details' + (k === 0 ? ' open' : '') + ' style="padding:18px 20px;background:#15181D;border:1px solid #262A31;border-radius:16px"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:16px;font-weight:600;min-height:32px;align-items:center">' + esc(r.title) + '<span style="font-size:12px;font-weight:400;color:#8C939E">' + when(r.created_at) + ' · ' + esc(r.created_by) + '</span></summary>' +
+        (r.prompt ? '<p style="margin:12px 0 0;font-size:13px;color:#8C939E">الطلب: ' + esc(r.prompt) + '</p>' : '') +
+        '<p class="dt-body" style="margin-top:14px">' + esc(r.body) + '</p><div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="dt-btn" data-copy="' + r.id + '">نسخ</button><button type="button" class="dt-btn dt-no" data-del="' + r.id + '">حذف</button></div></details>';
+    }).join('') : '<p style="margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">ما فيه تقارير للحين.</p>';
+  }
+
+  function renderEmails() {
+    var rows = items.filter(function (i) { return i.kind === 'email'; });
+    document.getElementById('dt-list-email').innerHTML = rows.length ? rows.map(function (e) {
+      var m = e.meta || {}, inc = m.incoming, open = e.status === 'draft';
+      return '<article data-id="' + e.id + '" style="padding:18px 20px;background:#15181D;border:1px solid ' + (open ? '#3A4A1C' : '#262A31') + ';border-radius:16px;display:flex;flex-direction:column;gap:10px">' +
+        '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center"><h3 style="margin:0;font-size:16px;font-weight:600">' + esc(e.title) + '</h3><span style="display:flex;gap:8px;align-items:center"><span class="dt-chip">' + ST[e.status] + '</span><span style="font-size:12px;color:#8C939E">' + when(e.created_at) + '</span></span></div>' +
+        (inc && inc.body ? '<details style="font-size:13.5px;color:#9AA1AC"><summary style="cursor:pointer;min-height:28px">الإيميل الوارد من ' + esc(inc.sender || 'غير معروف') + (inc.subject ? ' · ' + esc(inc.subject) : '') + '</summary><p class="dt-body" style="font-size:13.5px;color:#9AA1AC;margin-top:8px">' + esc(inc.body) + '</p></details>' : '') +
+        (m.summary ? '<p style="margin:0;padding:10px 12px;border-radius:10px;background:#101317;font-size:13.5px;color:#C9CED6;line-height:1.7"><strong style="font-weight:600">الملخص: </strong>' + esc(m.summary) + '</p>' : '') +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px"><input class="dt-in" data-f="to" type="email" dir="ltr" value="' + esc(m.to || '') + '" placeholder="إلى" aria-label="المستلم"' + (open ? '' : ' disabled') + '><input class="dt-in" data-f="subject" value="' + esc(m.subject || '') + '" placeholder="الموضوع" aria-label="الموضوع"' + (open ? '' : ' disabled') + '></div>' +
+        '<textarea class="dt-ta" data-f="body" rows="8" aria-label="نص الإيميل"' + (open ? '' : ' disabled') + '>' + esc(e.body) + '</textarea>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px">' + (open ? '<button type="button" class="dt-btn dt-ok" data-send="' + e.id + '">موافقة وإرسال</button><button type="button" class="dt-btn" data-mail="' + e.id + '">فتح في برنامج الإيميل</button><button type="button" class="dt-btn" data-save="' + e.id + '">حفظ التعديل</button><button type="button" class="dt-btn" data-reject="' + e.id + '">رفض</button>' : '') +
+        '<button type="button" class="dt-btn" data-copy="' + e.id + '">نسخ</button><button type="button" class="dt-btn dt-no" data-del="' + e.id + '">حذف</button></div></article>';
+    }).join('') : '<p style="margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">ما فيه مسودات إيميل للحين.</p>';
+  }
+  function renderAll() { renderTasks(); renderReports(); renderEmails(); }
+
+  function load() {
+    return Auth.request('/api/duet').then(function (r) { items = r || []; renderAll(); }).catch(function (e) { showErr(e.message || 'ما قدرنا نجيب بيانات Claude Duet.'); });
+  }
+  function fields(card) { var o = {}; card.querySelectorAll('[data-f]').forEach(function (x) { o[x.dataset.f] = x.value; }); return o; }
+  function byId(id) { return items.filter(function (x) { return String(x.id) === String(id); })[0]; }
+
+  box.querySelectorAll('.dt-form').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var kind = f.dataset.kind, btn = f.querySelector('button[type=submit]'), label = btn.textContent;
+      var body = { kind: kind, prompt: (f.elements.prompt.value || '').trim(), sources: [].map.call(f.querySelectorAll('input[name$="-src"]:checked'), function (x) { return x.value; }) };
+      if (kind === 'email') {
+        body.to = (f.elements.to.value || '').trim();
+        if ((f.elements.body.value || '').trim()) body.incoming = { sender: (f.elements.sender.value || '').trim(), subject: (f.elements.subject.value || '').trim(), body: f.elements.body.value.trim() };
+        if (!body.incoming && !body.prompt) { showErr('الصق الإيميل الوارد أو اكتب وش تبغى Claude يكتب.'); return; }
+      }
+      if (!body.sources.length) { showErr('اختر مصدر واحد على الأقل.'); return; }
+      showErr(''); btn.disabled = true; btn.textContent = 'Claude يكتب الحين… (ممكن ياخذ دقيقة)';
+      Auth.request('/api/duet/generate', { method: 'POST', body: body })
+        .then(function () { if (kind === 'task') { tf = 'pending'; box.querySelectorAll('[data-tf]').forEach(function (x) { x.classList.toggle('dt-ok', x.dataset.tf === 'pending'); }); } f.reset(); return load(); })
+        .catch(function (x) { showErr(x.message); })
+        .then(function () { btn.disabled = false; btn.textContent = label; });
+    });
+  });
+
+  var delArm = null;
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.closest('form') || b.dataset.dt || b.dataset.tf) return;
+    var card = b.closest('[data-id]');
+    var act = function (p) { b.disabled = true; showErr(''); return p.then(load).catch(function (x) { showErr(x.message); }).then(function () { b.disabled = false; }); };
+    if (b.dataset.approve) {
+      var f = fields(card);
+      if (!f.title.trim()) { showErr('عنوان المهمة فاضي.'); return; }
+      act(Auth.request('/api/duet/' + b.dataset.approve, { method: 'PATCH', body: { title: f.title.trim(), meta: { project: f.project.trim() || 'عام', priority: f.priority, due: f.due || null, assignee: f.assignee ? parseInt(f.assignee, 10) : null, items: f.items.split('\n').map(function (s) { return s.trim(); }).filter(Boolean) } } })
+        .then(function () { return Auth.request('/api/duet/' + b.dataset.approve + '/approve', { method: 'POST' }); }));
+    } else if (b.dataset.reject) {
+      act(Auth.request('/api/duet/' + b.dataset.reject + '/reject', { method: 'POST' }));
+    } else if (b.dataset.save || b.dataset.send) {
+      var id = b.dataset.save || b.dataset.send, g = fields(card);
+      var p = Auth.request('/api/duet/' + id, { method: 'PATCH', body: { body: g.body, meta: { to: g.to.trim(), subject: g.subject.trim() } } });
+      if (b.dataset.send) p = p.then(function () { return Auth.request('/api/duet/' + id + '/approve', { method: 'POST' }); });
+      act(p);
+    } else if (b.dataset.mail) {
+      var h = fields(card);
+      location.href = 'mailto:' + encodeURIComponent(h.to.trim()) + '?subject=' + encodeURIComponent(h.subject) + '&body=' + encodeURIComponent(h.body);
+    } else if (b.dataset.copy) {
+      var it = byId(b.dataset.copy), txt = it ? (it.kind === 'email' && card ? fields(card).body : it.body) : '';
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { b.textContent = 'انسخ'; setTimeout(function () { b.textContent = 'نسخ'; }, 1500); }).catch(function () { showErr('ما قدرنا ننسخ، حدد النص وانسخه يدوي.'); });
+    } else if (b.dataset.del) {
+      if (delArm !== b.dataset.del) { delArm = b.dataset.del; var old = b.textContent; b.textContent = 'تأكيد الحذف؟'; setTimeout(function () { if (delArm === b.dataset.del) { delArm = null; b.textContent = old; } }, 4000); return; }
+      delArm = null;
+      act(Auth.request('/api/duet/' + b.dataset.del, { method: 'DELETE' }));
+    }
+  });
+
+  Auth.request('/api/duet/status').then(function (s) {
+    var st = document.getElementById('dt-status');
+    st.textContent = s.ai ? ('متصل · ' + s.model + (s.smtp ? ' · الإرسال من السيرفر شغال' : ' · الإرسال من السيرفر مو مضبوط')) : 'غير مفعّل: يحتاج ANTHROPIC_API_KEY في السيرفر';
+    st.style.color = s.ai ? 'var(--accent)' : '#FFB547';
+  }).catch(function () {});
+  Auth.request('/api/people').then(function (r) { people = (r || []).filter(function (p) { return p.role !== 'client'; }); renderTasks(); }).catch(function () {});
+  load();
+})();
+</script>
 <script src="js/transition.js"></script>
 <script src="js/loading.js"></script>
 <script>
 /* أقسام الإدارة: قسم واحد يظهر كل مرة (الرابط #requests-admin الخ يفتح القسم المطلوب) */
 (function () {
-  var IDS = ['overview', 'income-admin', 'requests-admin', 'obligations-admin', 'works-admin', 'activity-admin'];
+  var IDS = ['overview', 'income-admin', 'requests-admin', 'obligations-admin', 'duet-admin', 'works-admin', 'activity-admin'];
   var lite = !(Auth.current() && Auth.can('viewAccounts', Auth.current()));
   if (lite) { // موظف/مشرف: قسم الطلبات بس
     IDS = ['requests-admin'];
     document.querySelectorAll('[data-acc-tab]').forEach(function (t) { if (t.getAttribute('data-acc-tab') !== 'requests-admin') t.style.display = 'none'; });
     document.querySelectorAll('.acc-tabs').forEach(function (t) { t.style.display = 'none'; });
     var g = document.querySelectorAll('[data-portal-sidebar] nav p'); if (g[1]) g[1].textContent = 'العملاء';
-    ['overview', 'income-admin', 'obligations-admin', 'works-admin', 'activity-admin'].forEach(function (i) { var el = document.getElementById(i); if (el) el.remove(); });
+    ['overview', 'income-admin', 'obligations-admin', 'duet-admin', 'works-admin', 'activity-admin'].forEach(function (i) { var el = document.getElementById(i); if (el) el.remove(); });
   }
   if (!(Auth.current() && Auth.can('viewObligations', Auth.current()))) { // الالتزامات للأونر بس
     IDS = IDS.filter(function (i) { return i !== 'obligations-admin'; });
     document.querySelectorAll('[data-acc-tab="obligations-admin"]').forEach(function (t) { t.remove(); });
     var ob = document.getElementById('obligations-admin'); if (ob) ob.remove();
+  }
+  if (!(Auth.current() && Auth.can('useDuet', Auth.current()))) { // Claude Duet للأونرز بس
+    IDS = IDS.filter(function (i) { return i !== 'duet-admin'; });
+    document.querySelectorAll('[data-acc-tab="duet-admin"]').forEach(function (t) { t.remove(); });
+    var du = document.getElementById('duet-admin'); if (du) du.remove();
   }
   var tabs = document.querySelectorAll('[data-acc-tab]');
   var nav = document.querySelectorAll('a[data-acc-tab]');

@@ -3,9 +3,9 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
-from ..config import send_mail
-from ..models import STAFF, Task, TaskComment, TaskItem, User
-from ..schemas import CommentIn, CommentOut, ItemIn, ItemPatch, TaskCreate, TaskOut, TaskPatch
+from ..config import get_settings, send_mail
+from ..models import STAFF, ActivityLog, ContactRequest, DuetItem, Income, Obligation, Task, TaskComment, TaskItem, User
+from ..schemas import CommentIn, CommentOut, DuetGenerate, DuetOut, DuetPatch, ItemIn, ItemPatch, TaskCreate, TaskOut, TaskPatch
 from ..security import can, require, require_staff
 from ..serializers import log_activity, refresh_completion, task_out
 
@@ -197,4 +197,269 @@ def delete_comment(task_id: int, comment_id: int, user: User = Depends(require_s
     if c.user_id != user.id and not can("assignTask", user):
         raise HTTPException(status_code=403, detail="تحذف تعليقك بس.")
     db.delete(c)
+    db.commit()
+
+
+
+# ======================================================================
+# Claude Duet — مساعد الأونرز: تقارير، إيميلات، ومهام مقترحة
+# ما ينزل شي للموظفين ولا يطلع إيميل إلا بعد موافقة Owner.
+# ======================================================================
+import json
+import re
+import urllib.error
+import urllib.request
+from datetime import date as _date, datetime as _dt, timezone as _tz
+
+duet_router = APIRouter(prefix="/api/duet", tags=["Claude Duet"])
+
+DUET_SYSTEM = (
+    "أنت Claude Duet، مساعد داخلي لأونرز استوديو «شفرة» للبرمجة (مواقع، تطبيقات، لوحات تحكم، مشاريع طلاب). "
+    "اكتب بعربية واضحة وإملاء صحيح وبدون إيموجي. اعتمد فقط على البيانات المعطاة لك، ولا تخترع أرقامًا أو أسماء أو مواعيد. "
+    "إذا البيانات ما تكفي قل ذلك بوضوح. رد دائمًا بكائن JSON واحد فقط بدون أي نص قبله أو بعده."
+)
+
+
+def _portal_context(db: Session) -> str:
+    """ملخص بيانات البوابة لـ Claude (بدون أرقام جوالات أو إيميلات أو كلمات مرور)"""
+    lines: list[str] = [f"تاريخ اليوم: {_date.today().isoformat()}"]
+    staff = db.scalars(select(User).where(User.role.in_(STAFF), User.is_active.is_(True))).all()
+    names = {u.id: u.name for u in staff}
+    tasks = db.scalars(select(Task).options(selectinload(Task.items)).order_by(Task.created_at.desc()).limit(60)).all()
+    open_count: dict[int, int] = {}
+    lines.append("\n## المهام")
+    for t in tasks:
+        done = sum(1 for i in t.items if i.done)
+        state = "منتهية" if t.completed_at else ("مفتوحة بدون مسؤول" if t.assignee_id is None else "جارية")
+        if not t.completed_at and t.assignee_id:
+            open_count[t.assignee_id] = open_count.get(t.assignee_id, 0) + 1
+        lines.append(f"- {t.title} | المشروع: {t.project} | الأولوية: {t.priority} | الموعد: {t.due or '—'} | المسؤول: {names.get(t.assignee_id, '—')} | {state} | البنود: {done}/{len(t.items)}")
+    lines.append("\n## الفريق")
+    for u in staff:
+        lines.append(f"- {u.name} | الرتبة: {u.role} | الحالة: {u.status} | المجالات: {', '.join(u.domains or []) or '—'} | اللغات: {', '.join(u.languages or []) or '—'} | مهام مفتوحة: {open_count.get(u.id, 0)}")
+    lines.append("\n## آخر طلبات العملاء")
+    for r in db.scalars(select(ContactRequest).order_by(ContactRequest.created_at.desc()).limit(15)).all():
+        lines.append(f"- {r.name} | النوع: {r.kind} | الحالة: {r.status} | {r.created_at:%Y-%m-%d} | {(r.message or '')[:250]}")
+    lines.append("\n## الدخل حسب الشهر")
+    months: dict[str, list[float]] = {}
+    for e in db.scalars(select(Income)).all():
+        m = months.setdefault(e.month, [0.0, 0.0])
+        m[0 if e.paid else 1] += e.amount
+    for k in sorted(months)[-6:]:
+        lines.append(f"- {k}: مدفوع {months[k][0]:g} ر.س، معلّق {months[k][1]:g} ر.س")
+    lines.append("\n## التزامات الشركة")
+    for o in db.scalars(select(Obligation)).all():
+        lines.append(f"- {o.name}: {o.amount:g} ر.س ({o.period}) التجديد: {o.renew_date or '—'}")
+    lines.append("\n## آخر النشاط")
+    for a in db.scalars(select(ActivityLog).order_by(ActivityLog.created_at.desc()).limit(25)).all():
+        lines.append(f"- {a.created_at:%Y-%m-%d} {a.user_name}: {a.action} — {a.detail}")
+    return "\n".join(lines)
+
+
+def _emails_context(db: Session) -> str:
+    rows = db.scalars(select(DuetItem).where(DuetItem.kind == "email").order_by(DuetItem.created_at.desc()).limit(10)).all()
+    out = []
+    for r in rows:
+        inc = (r.meta or {}).get("incoming") or {}
+        if inc.get("body"):
+            out.append(f"- من: {inc.get('sender', '')} | الموضوع: {inc.get('subject', '')} | {inc['body'][:600]}")
+    return "\n## آخر الإيميلات الواردة\n" + ("\n".join(out) if out else "لا يوجد")
+
+
+def _ask_claude(prompt: str) -> dict:
+    s = get_settings()
+    if not s.ANTHROPIC_API_KEY:
+        raise HTTPException(status_code=503, detail="Claude Duet مو مفعّل: أضف ANTHROPIC_API_KEY في إعدادات السيرفر.")
+    req = urllib.request.Request(
+        "https://api.anthropic.com/v1/messages",
+        data=json.dumps({
+            "model": s.CLAUDE_MODEL,
+            "max_tokens": 3000,
+            "system": DUET_SYSTEM,
+            "messages": [{"role": "user", "content": prompt}],
+        }).encode(),
+        headers={"x-api-key": s.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as res:
+            data = json.loads(res.read().decode())
+    except urllib.error.HTTPError as e:
+        raise HTTPException(status_code=502, detail=f"Claude رجّع خطأ ({e.code}). تأكد من المفتاح واسم الموديل.")
+    except Exception:
+        raise HTTPException(status_code=502, detail="ما قدرنا نوصل لـ Claude الحين، جرّب بعد شوي.")
+    text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        return json.loads(m.group(0) if m else text)
+    except Exception:
+        raise HTTPException(status_code=502, detail="رد Claude ما كان بالصيغة المتوقعة، جرّب مرة ثانية.")
+
+
+def _duet_load(item_id: int, db: Session) -> DuetItem:
+    it = db.get(DuetItem, item_id)
+    if not it:
+        raise HTTPException(status_code=404, detail="العنصر غير موجود.")
+    return it
+
+
+@duet_router.get("/status")
+def duet_status(_: User = Depends(require("useDuet"))):
+    s = get_settings()
+    return {"ai": bool(s.ANTHROPIC_API_KEY), "smtp": bool(s.SMTP_HOST and s.SMTP_USER and s.SMTP_PASSWORD), "model": s.CLAUDE_MODEL}
+
+
+@duet_router.get("", response_model=list[DuetOut])
+def duet_list(kind: str | None = None, _: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    stmt = select(DuetItem).order_by(DuetItem.created_at.desc(), DuetItem.id.desc()).limit(200)
+    if kind:
+        stmt = stmt.where(DuetItem.kind == kind)
+    return db.scalars(stmt).all()
+
+
+@duet_router.post("/generate", response_model=list[DuetOut], status_code=201)
+def duet_generate(data: DuetGenerate, user: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    ctx = []
+    if "portal" in data.sources:
+        ctx.append(_portal_context(db))
+    if "emails" in data.sources:
+        ctx.append(_emails_context(db))
+    note = data.prompt.strip()
+    if "notes" in data.sources and note:
+        ctx.append("\n## ملاحظات الأونر\n" + note)
+    base = "\n".join(ctx) or "لا توجد بيانات إضافية."
+    staff = db.scalars(select(User).where(User.role.in_(STAFF), User.is_active.is_(True))).all()
+
+    if data.kind == "report":
+        res = _ask_claude(
+            f"البيانات:\n{base}\n\nالطلب: {note or 'اكتب تقريرًا عامًا عن وضع الشغل: المهام والفريق والطلبات والمال، مع أهم الملاحظات والتوصيات.'}\n\n"
+            'رد بـ JSON بالشكل: {"title": "عنوان قصير", "body": "نص التقرير بفقرات وعناوين فرعية بسطر مستقل"}'
+        )
+        items = [DuetItem(kind="report", status="ready", title=str(res.get("title", "تقرير"))[:250], body=str(res.get("body", "")), prompt=note, created_by=user.name)]
+
+    elif data.kind == "task":
+        roster = "\n".join(f"- {u.name} ({u.role})، المجالات: {', '.join(u.domains or []) or '—'}" for u in staff)
+        res = _ask_claude(
+            f"البيانات:\n{base}\n\nالموظفين المتاحين بالاسم:\n{roster}\n\nالطلب: {note or 'اقترح المهام اللي يحتاجها الشغل الحين.'}\n\n"
+            "اقترح من 1 إلى 8 مهام واضحة وقابلة للتنفيذ. للمسؤول استخدم اسمًا من قائمة الموظفين حرفيًا أو null. الموعد بصيغة YYYY-MM-DD أو null. "
+            'رد بـ JSON بالشكل: {"tasks": [{"title": "", "project": "", "priority": "عالية|متوسطة|منخفضة", "due": null, "assignee": null, "items": ["بند"], "reason": "ليش هذي المهمة"}]}'
+        )
+        by_name = {u.name.strip(): u.id for u in staff}
+        items = []
+        for t in (res.get("tasks") or [])[:8]:
+            pr = t.get("priority") if t.get("priority") in ("عالية", "متوسطة", "منخفضة") else "متوسطة"
+            due = t.get("due") if isinstance(t.get("due"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", t.get("due") or "") else None
+            items.append(DuetItem(
+                kind="task", status="pending", title=str(t.get("title", "مهمة"))[:200], body=str(t.get("reason", "")),
+                meta={"project": str(t.get("project") or "عام")[:150], "priority": pr, "due": due,
+                      "assignee": by_name.get(str(t.get("assignee") or "").strip()), "items": [str(x)[:300] for x in (t.get("items") or [])][:15]},
+                prompt=note, created_by=user.name,
+            ))
+        if not items:
+            raise HTTPException(status_code=502, detail="Claude ما اقترح مهام، وضّح الطلب أكثر.")
+
+    else:  # email
+        inc = data.incoming.model_dump() if data.incoming and data.incoming.body.strip() else None
+        if inc:
+            ask = (f"إيميل وارد:\nمن: {inc['sender']}\nالموضوع: {inc['subject']}\n{inc['body']}\n\n"
+                   f"المطلوب: {note or 'لخّص الإيميل واكتب ردًا مهنيًا مناسبًا باسم استوديو شفرة.'}")
+        else:
+            ask = f"المطلوب: اكتب إيميلًا باسم استوديو شفرة. {note or ''} المستلم: {data.to or 'غير محدد'}"
+        res = _ask_claude(
+            f"البيانات:\n{base}\n\n{ask}\n\n"
+            'رد بـ JSON بالشكل: {"title": "سطر يوصف الإيميل", "summary": "ملخص الإيميل الوارد إن وجد", "subject": "موضوع الرد", "body": "نص الإيميل كامل"}'
+        )
+        to = data.to.strip() or ((inc or {}).get("sender") or "")
+        items = [DuetItem(kind="email", status="draft", title=str(res.get("title", "إيميل"))[:250], body=str(res.get("body", "")),
+                          meta={"to": to[:200], "subject": str(res.get("subject", ""))[:250], "summary": str(res.get("summary", "")), "incoming": inc},
+                          prompt=note, created_by=user.name)]
+
+    for it in items:
+        db.add(it)
+    log_activity(db, user, "Claude Duet", {"report": "تقرير جديد", "task": f"{len(items)} مهام مقترحة", "email": "مسودة إيميل"}[data.kind])
+    db.commit()
+    for it in items:
+        db.refresh(it)
+    return items
+
+
+@duet_router.patch("/{item_id}", response_model=DuetOut)
+def duet_patch(item_id: int, data: DuetPatch, _: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    it = _duet_load(item_id, db)
+    if data.title is not None:
+        it.title = data.title.strip()[:250]
+    if data.body is not None:
+        it.body = data.body
+    if data.meta is not None:
+        it.meta = {**(it.meta or {}), **data.meta}
+    db.commit()
+    db.refresh(it)
+    return it
+
+
+@duet_router.post("/{item_id}/approve", response_model=DuetOut)
+def duet_approve(item_id: int, background: BackgroundTasks, user: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    it = _duet_load(item_id, db)
+    if it.kind == "task":
+        if it.status != "pending":
+            raise HTTPException(status_code=400, detail="هذي المهمة انحسم أمرها قبل.")
+        m = it.meta or {}
+        _check_assignee(m.get("assignee"), db)
+        due = None
+        try:
+            due = _date.fromisoformat(m["due"]) if m.get("due") else None
+        except ValueError:
+            due = None
+        task = Task(title=(it.title or "مهمة").strip()[:200], project=(m.get("project") or "عام")[:150],
+                    priority=m.get("priority") if m.get("priority") in ("عالية", "متوسطة", "منخفضة") else "متوسطة",
+                    due=due, assignee_id=m.get("assignee"))
+        for text in m.get("items") or []:
+            if str(text).strip():
+                task.items.append(TaskItem(text=str(text).strip()[:300], done=False))
+        refresh_completion(task)
+        db.add(task)
+        db.flush()
+        it.meta = {**m, "task_id": task.id}
+        it.status = "approved"
+        log_activity(db, user, "اعتماد مهمة من Claude Duet", task.title)
+    elif it.kind == "email":
+        m = it.meta or {}
+        s = get_settings()
+        if not (s.SMTP_HOST and s.SMTP_USER and s.SMTP_PASSWORD):
+            raise HTTPException(status_code=503, detail="إرسال الإيميل من السيرفر مو مضبوط (SMTP). انسخ الرد أو افتحه في برنامج الإيميل.")
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", (m.get("to") or "").strip()):
+            raise HTTPException(status_code=400, detail="اكتب إيميل المستلم صحيح قبل الإرسال.")
+        send_mail(m["to"].strip(), m.get("subject") or it.title, it.body)
+        it.status = "sent"
+        log_activity(db, user, "إرسال إيميل من Claude Duet", m.get("to", ""))
+    else:
+        raise HTTPException(status_code=400, detail="التقارير ما تحتاج موافقة.")
+    it.decided_by = user.name
+    it.decided_at = _dt.now(_tz.utc)
+    db.commit()
+    if it.kind == "task" and (it.meta or {}).get("assignee"):
+        t = db.get(Task, it.meta["task_id"])
+        if t:
+            _notify_assigned(db, background, t, [t.assignee_id], user)
+    db.refresh(it)
+    return it
+
+
+@duet_router.post("/{item_id}/reject", response_model=DuetOut)
+def duet_reject(item_id: int, user: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    it = _duet_load(item_id, db)
+    if it.kind == "report":
+        raise HTTPException(status_code=400, detail="التقارير ما تحتاج رفض، احذفها لو ما تبغاها.")
+    it.status = "rejected"
+    it.decided_by = user.name
+    it.decided_at = _dt.now(_tz.utc)
+    db.commit()
+    db.refresh(it)
+    return it
+
+
+@duet_router.delete("/{item_id}", status_code=204)
+def duet_delete(item_id: int, _: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    it = _duet_load(item_id, db)
+    db.delete(it)
     db.commit()

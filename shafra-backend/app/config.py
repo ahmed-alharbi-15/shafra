@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     SITE_URL: str = "https://shafra-taupe.vercel.app"  # لروابط الدعوات في الإيميل
     NOTIFY_EMAIL: str = ""  # يوصله إيميل عند كل طلب جديد من صفحة تواصل
 
+    # Claude Duet (مساعد الأونرز): مفتاح Claude API يتحط في متغيرات البيئة على Render فقط
+    ANTHROPIC_API_KEY: str = ""
+    CLAUDE_MODEL: str = "claude-sonnet-4-5"
+
     @property
     def database_url(self) -> str:
         url = self.DATABASE_URL

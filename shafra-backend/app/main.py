@@ -113,6 +113,7 @@ async def validation_error(_: Request, exc: RequestValidationError):
 app.include_router(auth.router)
 app.include_router(people.router)
 app.include_router(tasks.router)
+app.include_router(tasks.duet_router)
 app.include_router(income.router)
 app.include_router(income.obligations_router)
 app.include_router(works.router)

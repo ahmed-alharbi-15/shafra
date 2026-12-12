@@ -75,6 +75,24 @@ class TaskItem(Base):
     task: Mapped[Task] = relationship(back_populates="items")
 
 
+class DuetItem(Base):
+    """مخرجات Claude Duet: تقرير | إيميل | مهمة مقترحة — الأونرز بس"""
+
+    __tablename__ = "duet_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10), index=True)  # report | email | task
+    status: Mapped[str] = mapped_column(String(12), default="draft")  # report: ready | email: draft/sent/rejected | task: pending/approved/rejected
+    title: Mapped[str] = mapped_column(String(250), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)  # task: project/priority/due/assignee/items — email: to/subject/incoming
+    prompt: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(120), default="")
+    decided_by: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Obligation(Base):
     """التزام على الشركة (اشتراك/دومين/استضافة...) — للأونر بس"""
 
