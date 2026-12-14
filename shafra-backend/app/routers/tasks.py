@@ -399,7 +399,7 @@ def _duet_items(kind: str, res: dict, note: str, by: str, staff: list, inc: dict
             items.append(DuetItem(
                 kind="task", status="pending", title=str(t.get("title") or "مهمة")[:200], body=str(t.get("reason", "")),
                 meta={"project": str(t.get("project") or "عام")[:150], "priority": pr, "due": due,
-                      "assignee": by_name.get(str(t.get("assignee") or "").strip()), "items": [str(x)[:300] for x in (t.get("items") or [])][:15], "url": clean_link(t.get("url"))},
+                      "assignee": by_name.get(str(t.get("assignee") or "").strip()), "items": [str(x)[:300] for x in (t.get("items") or [])][:15], "url": clean_link(t.get("url")), "client": str(t.get("client") or "").strip()[:120]},
                 prompt=note, created_by=by,
             ))
         if not items:
@@ -582,6 +582,7 @@ _TASK_PROPS = {
     "assignee": {"type": ["string", "null"], "description": "اسم الموظف حرفيًا كما في get_overview، أو null = مفتوحة"},
     "items": {"type": "array", "items": {"type": "string"}},
     "reason": {"type": "string"},
+    "client": {"type": "string", "description": "اسم الشركة أو المحل اللي تخصه المهمة (نفس الاسم بالضبط لكل مهام نفس الجهة، عشان تنجمع في مجلد واحد)"},
     "url": {"type": ["string", "null"], "description": "رابط موقع العميل أو المشروع (اختياري)"},
 }
 MCP_TOOLS = [

@@ -1179,10 +1179,10 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">' +
         '<h3 style="margin:0;font-size:17px;font-weight:700;line-height:1.5">' + esc(t.title) + '</h3>' +
         '<span class="dt-chip" style="flex:none;color:' + pc + ';background:' + pc + '1A;font-weight:600">' + esc(m.priority || 'متوسطة') + '</span></div>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;padding:12px;border-radius:12px;background:#101317">' +
+      '<div style="display:grid;grid-template-columns:1fr;gap:8px;padding:12px;border-radius:12px;background:#101317">' +
         metaRow('folder', 'المشروع', esc(m.project || 'عام')) +
         metaRow('user', 'المسؤول', esc(nameOf(m.assignee)), m.assignee ? '#E4E7EB' : '#9AA1AC') +
-        '<div style="grid-column:1/-1">' + metaRow('cal', 'الموعد', di.text, di.color) + '</div>' +
+        metaRow('cal', 'الموعد', di.text, di.color) +
         (url ? '<div style="grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:13.5px;min-width:0"><span style="color:#8C939E;display:inline-flex;align-items:center;gap:6px;flex:none">' + ico('link') + 'الموقع</span><a href="' + esc(url) + '" target="_blank" rel="noopener" dir="ltr" style="color:#9EC5FF;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(url.replace(/^https?:\/\//i, '').replace(/\/$/, '')) + ' ↗</a></div>' : '') +
       '</div>' +
       (its.length ? '<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12.5px;color:#8C939E">البنود (' + its.length + ')</span><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px">' +
@@ -1197,6 +1197,63 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       '<span style="font-size:11.5px;color:#6E7681;margin-top:-6px">' + when(t.created_at) + (t.created_by ? ' · ' + esc(t.created_by) : '') + '</span></article>';
   }
 
+  // ===== مجلدات المهام: كل شركة أو محل في مجلد =====
+  var fState = {};
+  var PRANK = { 'عالية': 0, 'متوسطة': 1, 'منخفضة': 2 };
+  function prk(t) { var r = PRANK[(t.meta || {}).priority]; return r == null ? 1 : r; }
+  function clientOf(t) {
+    var m = t.meta || {};
+    if (m.client && String(m.client).trim()) return String(m.client).trim();
+    var x = String(t.title || '').match(/(?:^|\s)(?:مع|لـ|عند)\s+(.+)$/);
+    if (x) return x[1].replace(/[.،:]+$/, '').trim();
+    return (m.project || 'عام').trim();
+  }
+  function groupFolders(rows, cardOf) {
+    var g = {}, order = [];
+    rows.forEach(function (t) { var k = clientOf(t); if (!g[k]) { g[k] = []; order.push(k); } g[k].push(t); });
+    order.sort(function (a, b) {
+      var pa = Math.min.apply(null, g[a].map(function (t) { return PRANK[(t.meta || {}).priority] != null ? PRANK[(t.meta || {}).priority] : 1; }));
+      var pb = Math.min.apply(null, g[b].map(function (t) { return PRANK[(t.meta || {}).priority] != null ? PRANK[(t.meta || {}).priority] : 1; }));
+      return pa - pb || g[b].length - g[a].length || a.localeCompare(b, 'ar');
+    });
+    var bar = order.length > 1 ? '<div style="grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><span style="font-size:13px;color:#9AA1AC">' + order.length + ' مجلدات · ' + rows.length + ' مهمة</span><span style="display:flex;gap:8px"><button type="button" class="dt-btn" data-fall="1">فتح الكل</button><button type="button" class="dt-btn" data-fall="0">طي الكل</button></span></div>' : '';
+    return bar + order.map(function (k) {
+      var ts = g[k].slice().sort(function (a, b) { return prk(a) - prk(b) || String(b.created_at).localeCompare(String(a.created_at)); });
+      var open = fState[k] !== false;
+      var url = ''; ts.some(function (t) { var u = (t.meta || {}).url; if (/^https?:\/\//i.test(u || '')) { url = u; return true; } return false; });
+      var cnt = { 'عالية': 0, 'متوسطة': 0, 'منخفضة': 0 }; ts.forEach(function (t) { var p = (t.meta || {}).priority; if (cnt[p] != null) cnt[p]++; });
+      var dots = Object.keys(cnt).filter(function (p) { return cnt[p]; }).map(function (p) { return '<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:' + PRC[p] + '"><span style="width:7px;height:7px;border-radius:50%;background:' + PRC[p] + '"></span>' + cnt[p] + ' ' + p + '</span>'; }).join('');
+      var pend = ts.filter(function (t) { return t.status === 'pending'; }).length;
+      var ek = esc(k);
+      return '<section data-folder="' + ek + '" style="grid-column:1/-1;border:1px solid #262A31;border-radius:18px;background:#121519;overflow:hidden">' +
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;' + (open ? 'border-bottom:1px solid #22262D' : '') + '">' +
+          '<button type="button" data-ftoggle="' + ek + '" aria-expanded="' + open + '" style="display:flex;align-items:center;gap:12px;flex:1 1 260px;min-width:0;min-height:44px;padding:0;border:0;background:transparent;color:inherit;font-family:inherit;text-align:right;cursor:pointer">' +
+            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>' +
+            '<span style="display:flex;flex-direction:column;gap:3px;min-width:0"><span style="font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + ek + ' <span class="mono" style="font-size:13px;color:#9AA1AC;font-weight:400">(' + ts.length + ')</span></span><span style="display:flex;flex-wrap:wrap;gap:10px">' + dots + '</span></span>' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA1AC" stroke-width="2" aria-hidden="true" style="flex:none;margin-inline-start:auto;transition:transform .2s;' + (open ? 'transform:rotate(180deg)' : '') + '"><path d="M6 9l6 6 6-6"></path></svg></button>' +
+          (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener" dir="ltr" class="dt-btn" style="display:inline-flex;align-items:center;text-decoration:none;color:#9EC5FF">' + esc(url.replace(/^https?:\/\//i, '').replace(/\/$/, '').slice(0, 32)) + ' ↗</a>' : '') +
+          (pend > 1 ? '<button type="button" class="dt-btn dt-ok" data-fapprove="' + ek + '">اعتماد الكل (' + pend + ')</button><button type="button" class="dt-btn" data-freject="' + ek + '">رفض الكل</button>' : '') +
+        '</div>' +
+        (open ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;padding:16px;align-items:stretch">' + ts.map(cardOf).join('') + '</div>' : '') +
+      '</section>';
+    }).join('');
+  }
+  var fArm = null;
+  document.getElementById('dt-list-task').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ftoggle != null) { var k = b.dataset.ftoggle; fState[k] = fState[k] === false; renderTasks(); return; }
+    if (b.dataset.fall != null) { items.filter(function (i) { return i.kind === 'task'; }).forEach(function (t) { fState[clientOf(t)] = b.dataset.fall === '1'; }); renderTasks(); return; }
+    var fk = b.dataset.fapprove || b.dataset.freject; if (fk == null) return;
+    e.stopPropagation();
+    var ids = items.filter(function (t) { return t.kind === 'task' && t.status === 'pending' && clientOf(t) === fk; }).map(function (t) { return t.id; });
+    var armKey = (b.dataset.fapprove ? 'a:' : 'r:') + fk;
+    if (fArm !== armKey) { fArm = armKey; var old = b.textContent; b.textContent = 'تأكيد؟ (' + ids.length + ')'; setTimeout(function () { if (fArm === armKey) { fArm = null; if (b.isConnected) b.textContent = old; } }, 4000); return; }
+    fArm = null; b.disabled = true; showErr('');
+    var path = b.dataset.fapprove ? '/approve' : '/reject';
+    ids.reduce(function (p, id) { return p.then(function () { return Auth.request('/api/duet/' + id + path, { method: 'POST' }); }); }, Promise.resolve())
+      .catch(function (x) { showErr(x.message); }).then(load);
+  }, true);
+
   function renderTasks() {
     var list = items.filter(function (i) { return i.kind === 'task'; });
     var pend = list.filter(function (i) { return i.status === 'pending'; }).length;
@@ -1205,7 +1262,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     var el = document.getElementById('dt-list-task');
     var wait = tf === 'pending' ? waiting('task') : '';
     if (!rows.length) { el.innerHTML = wait + (wait ? '' : '<p style="grid-column:1/-1;margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">' + (tf === 'pending' ? 'ما فيه مهام تنتظر موافقتكم. اطلب من Claude يقترح مهام من الفورم فوق.' : 'ما فيه شي هنا.') + '</p>'); return; }
-    el.innerHTML = wait + rows.map(function (t) {
+    var cardOf = function (t) {
       var m = t.meta || {}, pc = PRC[m.priority] || '#9AA1AC';
       var why = t.body ? '<p style="margin:0;padding:10px 12px;border-radius:10px;background:#101317;font-size:13px;color:#9AA1AC;line-height:1.7;height:66px;overflow-y:auto;overflow-wrap:anywhere;box-sizing:border-box"><strong style="color:#C9CED6;font-weight:600">ليش: </strong>' + esc(t.body) + '</p>' : '';
       var top = function (chip, chipColor, chipBg) {
@@ -1239,10 +1296,12 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
           '<label style="display:flex;flex-direction:column;gap:6px">' + lbl('الموعد') + '<input class="dt-in" data-f="due" type="date" dir="ltr" style="color-scheme:dark" value="' + esc(m.due || '') + '"><span data-due-hint style="font-size:12px;color:' + di2.color + '">' + di2.text + '</span></label>' +
           '<label style="display:flex;flex-direction:column;gap:6px">' + lbl('المسؤول') + '<select class="dt-in" data-f="assignee">' + staffOptions(m.assignee) + '</select></label>' +
         '</div>' +
+        '<label style="display:flex;flex-direction:column;gap:6px">' + lbl('الشركة أو المحل (المجلد)') + '<input class="dt-in" data-f="client" maxlength="120" value="' + esc(clientOf(t)) + '" placeholder="مثلاً: ذبائح الخفجي"></label>' +
         '<label style="display:flex;flex-direction:column;gap:6px">' + lbl('رابط الموقع (اختياري)') + '<input class="dt-in" data-f="url" type="url" dir="ltr" maxlength="500" inputmode="url" placeholder="https://example.com" value="' + esc(m.url || '') + '"></label>' +
         '<label style="display:flex;flex-direction:column;gap:6px">' + lbl('البنود (بند في كل سطر)') + '<textarea class="dt-ta" data-f="items" rows="4" style="height:112px;resize:none;overflow-y:auto">' + esc((m.items || []).join('\n')) + '</textarea></label>' + why +
         '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:4px"><button type="button" class="dt-btn dt-ok" data-approve="' + t.id + '">حفظ واعتماد</button><button type="button" class="dt-btn" data-tsave="' + t.id + '">حفظ</button><button type="button" class="dt-btn" data-tcancel="' + t.id + '">إلغاء</button></div></article>';
-    }).join('');
+    };
+    el.innerHTML = wait + groupFolders(rows, cardOf);
   }
   // تحديث نص الموعد بالعربي وهو يغيّر التاريخ
   box.addEventListener('input', function (e) {
@@ -1430,7 +1489,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if (b.dataset.tsave) {
       var g2 = fields(card);
       if (!g2.title.trim()) { showErr('عنوان المهمة فاضي.'); return; }
-      act(Auth.request('/api/duet/' + b.dataset.tsave, { method: 'PATCH', body: { title: g2.title.trim(), meta: { project: g2.project.trim() || 'عام', priority: g2.priority, due: g2.due || null, assignee: g2.assignee ? parseInt(g2.assignee, 10) : null, items: g2.items.split('\n').map(function (s) { return s.trim(); }).filter(Boolean), url: (g2.url || '').trim() || null } } })
+      act(Auth.request('/api/duet/' + b.dataset.tsave, { method: 'PATCH', body: { title: g2.title.trim(), meta: { project: g2.project.trim() || 'عام', priority: g2.priority, due: g2.due || null, assignee: g2.assignee ? parseInt(g2.assignee, 10) : null, items: g2.items.split('\n').map(function (s) { return s.trim(); }).filter(Boolean), url: (g2.url || '').trim() || null, client: (g2.client || '').trim() } } })
         .then(function () { delete tEdit[b.dataset.tsave]; }));
       return;
     }
@@ -1441,7 +1500,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if (b.dataset.approve) {
       var f = fields(card);
       if (!f.title.trim()) { showErr('عنوان المهمة فاضي.'); return; }
-      act(Auth.request('/api/duet/' + b.dataset.approve, { method: 'PATCH', body: { title: f.title.trim(), meta: { project: f.project.trim() || 'عام', priority: f.priority, due: f.due || null, assignee: f.assignee ? parseInt(f.assignee, 10) : null, items: f.items.split('\n').map(function (s) { return s.trim(); }).filter(Boolean), url: (f.url || '').trim() || null } } })
+      act(Auth.request('/api/duet/' + b.dataset.approve, { method: 'PATCH', body: { title: f.title.trim(), meta: { project: f.project.trim() || 'عام', priority: f.priority, due: f.due || null, assignee: f.assignee ? parseInt(f.assignee, 10) : null, items: f.items.split('\n').map(function (s) { return s.trim(); }).filter(Boolean), url: (f.url || '').trim() || null, client: (f.client || '').trim() } } })
         .then(function () { return Auth.request('/api/duet/' + b.dataset.approve + '/approve', { method: 'POST' }); }));
     } else if (b.dataset.reject) {
       act(Auth.request('/api/duet/' + b.dataset.reject + '/reject', { method: 'POST' }));
