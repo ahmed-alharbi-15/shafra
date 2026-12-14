@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
 from ..config import get_settings, send_mail
-from ..models import STAFF, ActivityLog, ContactRequest, DuetItem, Income, Obligation, Task, TaskComment, TaskItem, User
-from ..schemas import CommentIn, CommentOut, DuetGenerate, DuetOut, DuetPatch, ItemIn, ItemPatch, TaskCreate, TaskOut, TaskPatch
+from ..models import STAFF, TaskFolder, ActivityLog, ContactRequest, DuetItem, Income, Obligation, Task, TaskComment, TaskItem, User
+from ..schemas import CommentIn, CommentOut, DuetGenerate, DuetOut, DuetPatch, FolderIn, FolderOut, ItemIn, ItemPatch, TaskCreate, TaskOut, TaskPatch
 from ..security import can, require, require_staff
 from ..serializers import log_activity, refresh_completion, task_out
 
@@ -59,6 +59,11 @@ def clean_links(raw) -> list:
     return out
 
 
+def _check_folder(folder_id: int | None, db: Session) -> None:
+    if folder_id is not None and not db.get(TaskFolder, folder_id):
+        raise HTTPException(status_code=400, detail="الملف غير موجود.")
+
+
 def _can_work(task: Task, user: User) -> None:
     # المسؤول عن المهمة أو الـ Owner
     if not (user.id in (task.assignee_id, task.assignee2_id) or can("assignTask", user)):
@@ -93,6 +98,7 @@ def list_tasks(user: User = Depends(require_staff), db: Session = Depends(get_db
 def create_task(data: TaskCreate, background: BackgroundTasks, user: User = Depends(require("createTask")), db: Session = Depends(get_db)):
     _check_assignee(data.assignee, db)
     _check_assignee(data.assignee2, db)
+    _check_folder(data.folder_id, db)
     if data.assignee2 is not None and data.assignee2 == data.assignee:
         raise HTTPException(status_code=400, detail="المسؤول الثاني لازم يكون غير الأول.")
     task = Task(
@@ -103,6 +109,7 @@ def create_task(data: TaskCreate, background: BackgroundTasks, user: User = Depe
         assignee_id=data.assignee,
         assignee2_id=data.assignee2 if data.assignee is not None else None,
         link=clean_link(data.link),
+        folder_id=data.folder_id,
     )
     for it in data.items:
         text = (it if isinstance(it, str) else it.text).strip()
@@ -129,6 +136,9 @@ def patch_task(task_id: int, data: TaskPatch, background: BackgroundTasks, user:
         task.assignee2_id = values.pop("assignee2")
     if "link" in values:
         task.link = clean_link(values.pop("link"))
+    if "folder_id" in values:
+        _check_folder(values["folder_id"], db)
+        task.folder_id = values.pop("folder_id")
     if task.assignee_id is None:
         task.assignee2_id = None
     elif task.assignee2_id == task.assignee_id:
@@ -147,6 +157,55 @@ def delete_task(task_id: int, user: User = Depends(require("deleteTask")), db: S
     task = _load(task_id, db)
     log_activity(db, user, "حذف مهمة", task.title)
     db.delete(task)
+    db.commit()
+
+
+# ---------- ملفات المهام ----------
+@router.get("/folders", response_model=list[FolderOut])
+def list_folders(_: User = Depends(require_staff), db: Session = Depends(get_db)):
+    return db.scalars(select(TaskFolder).order_by(TaskFolder.created_at, TaskFolder.id)).all()
+
+
+@router.post("/folders", response_model=FolderOut, status_code=201)
+def add_folder(data: FolderIn, user: User = Depends(require("createTask")), db: Session = Depends(get_db)):
+    name = data.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="اكتب اسم الملف.")
+    if db.scalar(select(TaskFolder).where(TaskFolder.name == name)):
+        raise HTTPException(status_code=400, detail="فيه ملف بنفس الاسم.")
+    f = TaskFolder(name=name, created_by=user.name)
+    db.add(f)
+    log_activity(db, user, "ملف مهام جديد", name)
+    db.commit()
+    db.refresh(f)
+    return f
+
+
+@router.patch("/folders/{folder_id}", response_model=FolderOut)
+def rename_folder(folder_id: int, data: FolderIn, user: User = Depends(require("createTask")), db: Session = Depends(get_db)):
+    f = db.get(TaskFolder, folder_id)
+    if not f:
+        raise HTTPException(status_code=404, detail="الملف غير موجود.")
+    name = data.name.strip()
+    if db.scalar(select(TaskFolder).where(TaskFolder.name == name, TaskFolder.id != folder_id)):
+        raise HTTPException(status_code=400, detail="فيه ملف بنفس الاسم.")
+    f.name = name
+    log_activity(db, user, "تعديل اسم ملف", name)
+    db.commit()
+    db.refresh(f)
+    return f
+
+
+@router.delete("/folders/{folder_id}", status_code=204)
+def delete_folder(folder_id: int, user: User = Depends(require("deleteTask")), db: Session = Depends(get_db)):
+    """يحذف الملف بس، والمهام اللي فيه ترجع «بدون ملف»"""
+    f = db.get(TaskFolder, folder_id)
+    if not f:
+        raise HTTPException(status_code=404, detail="الملف غير موجود.")
+    for t in db.scalars(select(Task).where(Task.folder_id == folder_id)).all():
+        t.folder_id = None
+    log_activity(db, user, "حذف ملف مهام", f.name)
+    db.delete(f)
     db.commit()
 
 

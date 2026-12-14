@@ -99,6 +99,26 @@
 
       <div id="task-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px"></div>
 
+      <style>
+        .fd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+        .fd-card{display:flex;flex-direction:column;gap:8px;min-height:92px;padding:14px;border-radius:14px;border:1px solid #262A31;background:#15181D;color:#F2F3F5;font-family:inherit;text-align:right;cursor:pointer;transition:border-color .15s,transform .15s}
+        .fd-card:hover{border-color:#3A4A1C;transform:translateY(-1px)}
+        .fd-card[aria-pressed="true"]{border-color:var(--accent);background:#171C12}
+        .fd-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+        .fd-name{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;min-width:0}
+        .fd-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .fd-bar{height:5px;border-radius:99px;background:#262A31;overflow:hidden;margin-top:auto}
+        .fd-bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+        .fd-new{border-style:dashed;color:#9AA1AC;align-items:center;justify-content:center;flex-direction:row}
+        .fd-in{min-height:42px;padding:0 12px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box}
+        .fd-btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #333943;background:transparent;color:#D7DBE1;font-family:inherit;font-size:13.5px;cursor:pointer}
+        .fd-ok{background:var(--accent);border-color:var(--accent);color:#0D0F12;font-weight:600}
+      </style>
+      <section aria-label="ملفات المهام" style="display: flex; flex-direction: column; gap: 10px">
+        <div id="folder-head" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px"></div>
+        <div id="task-folders" class="fd-grid"></div>
+      </section>
+
       <div id="status-filters" role="group" aria-label="تصفية حسب الحالة" style="display: flex; flex-wrap: wrap; gap: 8px"></div>
 
       <div id="task-list" style="display: flex; flex-direction: column; gap: 14px"></div>
@@ -204,6 +224,9 @@
         <option value="عالية">عالية</option><option value="متوسطة" selected>متوسطة</option><option value="منخفضة">منخفضة</option>
       </select>
     </label>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">الملف <span style="color: #6E7681">(اختياري)</span>
+      <select id="nt-folder" style="min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px"></select>
+    </label>
     <label id="nt-items-wrap" style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #C9CED6">الأعمال تحت المهمة <span style="color: #6E7681">(اختياري، كل عمل في سطر)</span>
       <textarea id="nt-items" rows="4" placeholder="تصميم الواجهة&#10;برمجة الصفحة&#10;مراجعة الجوال" style="padding: 12px 14px; border-radius: 10px; border: 1px solid #333943; background: #0D0F12; color: #F2F3F5; font-family: inherit; font-size: 15px; resize: vertical"></textarea>
     </label>
@@ -228,7 +251,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   const esc = D.esc;
   const isOwner = Auth.can('assignTask', ME);
   function visibleTasks() { return Auth.can('viewAllTasks', ME) ? D.tasks : D.tasks.filter((t) => !t.assignee || D.assigneesOf(t).includes(ME.id)); }
-  const state = { status: 'all', assignee: null, open: {}, drafts: {}, cm: {} };
+  const state = { status: 'all', assignee: null, folder: null, folderAdd: false, folderEdit: false, folderDelArm: false, open: {}, drafts: {}, cm: {} };
 
   const pillStyle = (on) => on
     ? 'display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 99px; font-size: 14px; font-weight: 600; border: 1px solid var(--accent); background: var(--accent); color: #0D0F12; cursor: pointer'
@@ -257,8 +280,49 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     }).join('');
   }
 
+  function inFolder(t) { return !state.folder || (state.folder === 'none' ? !t.folder : t.folder === state.folder); }
   function scopedTasks() {
-    return visibleTasks().filter((t) => !state.assignee || D.assigneesOf(t).includes(state.assignee));
+    return visibleTasks().filter((t) => (!state.assignee || D.assigneesOf(t).includes(state.assignee)) && inFolder(t));
+  }
+  // ---- ملفات المهام ----
+  const FOLDER_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>';
+  function folderOptions(sel) {
+    return '<option value="">بدون ملف</option>' + D.folders.map((f) => '<option value="' + f.id + '"' + (String(sel || '') === f.id ? ' selected' : '') + '>' + esc(f.name) + '</option>').join('');
+  }
+  function folderName(id) { const f = D.folders.find((x) => x.id === String(id)); return f ? f.name : ''; }
+  function renderFolders() {
+    if (state.folder && state.folder !== 'none' && !D.folders.some((f) => f.id === state.folder)) state.folder = null;
+    const base = visibleTasks().filter((t) => !state.assignee || D.assigneesOf(t).includes(state.assignee));
+    const card = (key, name, list, icon) => {
+      const done = list.filter((t) => D.statusOf(t) === 'done').length, late = list.filter((t) => D.isOverdue(t)).length;
+      const pct = list.length ? Math.round(done * 100 / list.length) : 0, on = (state.folder || 'all') === key;
+      return '<button type="button" class="fd-card" data-folder="' + key + '" aria-pressed="' + on + '">' +
+        '<span class="fd-name">' + icon + '<span>' + esc(name) + '</span></span>' +
+        '<span style="font-size:12.5px;color:#9AA1AC">' + list.length + (list.length === 1 ? ' مهمة' : ' مهام') + (late ? ' · <span style="color:#FFB547">' + late + ' متأخرة</span>' : '') + (list.length ? ' · ' + pct + '%' : '') + '</span>' +
+        '<span class="fd-bar"><i style="width:' + pct + '%"></i></span></button>';
+    };
+    let html = card('all', 'كل المهام', base, '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA1AC" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>');
+    D.folders.forEach((f) => { html += card(f.id, f.name, base.filter((t) => t.folder === f.id), FOLDER_SVG); });
+    const loose = base.filter((t) => !t.folder);
+    if (D.folders.length && loose.length) html += card('none', 'بدون ملف', loose, '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E7681" stroke-width="2" aria-hidden="true" style="flex:none"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>');
+    if (isOwner) {
+      html += state.folderAdd
+        ? '<form class="fd-card" data-folder-form style="cursor:default;justify-content:center"><input class="fd-in" name="name" maxlength="80" placeholder="اسم الملف" aria-label="اسم الملف الجديد" required><span style="display:flex;gap:6px"><button type="submit" class="fd-btn fd-ok" style="flex:1">إنشاء</button><button type="button" class="fd-btn" data-folder-cancel>إلغاء</button></span></form>'
+        : '<button type="button" class="fd-card fd-new" data-folder-new><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg> ملف جديد</button>';
+    }
+    document.getElementById('task-folders').innerHTML = html;
+    const fi = document.querySelector('[data-folder-form] input'); if (fi && document.activeElement !== fi && state.folderAdd === 'focus') { fi.focus(); state.folderAdd = true; }
+    // رأس الملف المفتوح
+    const head = document.getElementById('folder-head');
+    if (state.folder && state.folder !== 'none') {
+      const f = D.folders.find((x) => x.id === state.folder);
+      head.innerHTML = state.folderEdit && isOwner
+        ? '<form data-folder-rename style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1"><input class="fd-in" name="name" maxlength="80" value="' + esc(f.name) + '" aria-label="اسم الملف" style="max-width:320px"><button type="submit" class="fd-btn fd-ok">حفظ</button><button type="button" class="fd-btn" data-folder-editcancel>إلغاء</button></form>'
+        : '<h2 style="margin:0;display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700">' + FOLDER_SVG + esc(f.name) + '</h2>' +
+          (isOwner ? '<span style="display:flex;gap:8px"><button type="button" class="fd-btn" data-folder-rename-btn>تغيير الاسم</button><button type="button" class="fd-btn" data-folder-del style="border-color:#6B2D2D;color:#FFB4B4">' + (state.folderDelArm ? 'تأكيد حذف الملف؟' : 'حذف الملف') + '</button></span>' : '');
+    } else {
+      head.innerHTML = '<h2 style="margin:0;font-size:16px;font-weight:600;color:#D7DBE1">الملفات</h2>' + (isOwner && !D.folders.length ? '<span style="font-size:12.5px;color:#9AA1AC">سوّ ملف وجمّع فيه مهام نفس المشروع أو العميل</span>' : '');
+    }
   }
 
   function renderClearAssignee() {
@@ -306,6 +370,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       const bs = 'min-height:44px;padding:0 16px;border-radius:10px;font-family:inherit;font-size:14px;cursor:pointer;border:1px solid #333943;background:transparent;color:#D7DBE1';
       let controlsHtml = '<div style="border-top:1px solid #22262D;padding:12px 22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">';
       if (isOwner) controlsHtml += '<span style="font-size:13px;color:#9AA1AC">المسؤولين</span>' + mk(t.assignee, 1) + mk(t.assignee2, 2);
+      if (isOwner && D.folders.length) controlsHtml += '<span style="font-size:13px;color:#9AA1AC">الملف</span><select data-move-task="' + t.id + '" aria-label="نقل المهمة لملف" style="min-height:40px;padding:0 10px;border-radius:10px;border:1px solid #333943;background:#0D0F12;color:#F2F3F5;font-family:inherit;font-size:14px">' + folderOptions(t.folder) + '</select>';
       controlsHtml += '<span style="flex:1"></span>';
       if (canEdit && st !== 'done') controlsHtml += '<button type="button" data-complete-task="' + t.id + '" style="min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--accent);color:#0D0F12;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer">خلصت المهمة</button>';
       controlsHtml += '<button type="button" data-comments="' + t.id + '" aria-expanded="' + (state.cm && state.cm[t.id] ? 'true' : 'false') + '" style="' + bs + '">التعليقات</button>';
@@ -325,6 +390,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="' + (open ? 'transform:rotate(180deg)' : '') + '"><path d="M6 9l6 6 6-6"></path></svg></button>' +
         '<div style="flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:6px">' +
         '<div class="tags" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+        (t.folder && !state.folder && folderName(t.folder) ? '<span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 10px;border-radius:99px;background:#171C12;color:#C9E89A"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>' + esc(folderName(t.folder)) + '</span>' : '') +
         (t.project.indexOf(IDEA) === 0 ? '<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:#3A2E14;color:#FFB547">فكرة · ' + esc(t.project.slice(IDEA.length)) + '</span>' : '<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:#1E2228;color:#C9CED6">' + esc(t.project) + '</span>') +
         '<span style="font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid ' + D.statusColor[st] + ';color:' + D.statusColor[st] + '">' + D.statusLabel[st] + '</span>' +
         '<span style="font-size:12px;color:' + D.prioColor[t.priority] + '">أولوية ' + t.priority + '</span></div>' +
@@ -351,6 +417,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   function renderAll() {
     renderStats();
     renderClearAssignee();
+    renderFolders();
     renderStatusFilters();
     renderTasks();
     if (state.cm) Object.keys(state.cm).forEach(function (id) { if (state.cm[id] && document.getElementById('cm-' + id)) loadComments(id); });
@@ -378,12 +445,37 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       });
       return;
     }
+    const fBtn = e.target.closest('button[data-folder]');
+    if (fBtn) { const k = fBtn.getAttribute('data-folder'); state.folder = k === 'all' ? null : k; state.folderEdit = false; state.folderDelArm = false; renderAll(); return; }
+    if (e.target.closest('[data-folder-new]')) { state.folderAdd = 'focus'; renderFolders(); return; }
+    if (e.target.closest('[data-folder-cancel]')) { state.folderAdd = false; renderFolders(); return; }
+    if (e.target.closest('[data-folder-rename-btn]')) { state.folderEdit = true; renderFolders(); const i = document.querySelector('[data-folder-rename] input'); if (i) i.focus(); return; }
+    if (e.target.closest('[data-folder-editcancel]')) { state.folderEdit = false; renderFolders(); return; }
+    const delF = e.target.closest('[data-folder-del]');
+    if (delF) {
+      if (!state.folderDelArm) { state.folderDelArm = true; renderFolders(); setTimeout(function () { if (state.folderDelArm) { state.folderDelArm = false; renderFolders(); } }, 4000); return; }
+      state.folderDelArm = false; delF.disabled = true;
+      D.deleteFolder(state.folder).then(function (ok) { if (ok) state.folder = null; renderAll(); });
+      return;
+    }
     const statusBtn = e.target.closest('[data-status]');
     if (statusBtn) { state.status = statusBtn.getAttribute('data-status'); renderStatusFilters(); renderTasks(); return; }
     if (e.target.closest('#clear-assignee')) { state.assignee = null; renderAll(); return; }
   });
 
+  document.addEventListener('submit', function (e) {
+    const add = e.target.closest('[data-folder-form]');
+    const ren = e.target.closest('[data-folder-rename]');
+    if (!add && !ren) return;
+    e.preventDefault();
+    const name = (e.target.elements.name.value || '').trim(); if (!name) return;
+    const btn = e.target.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+    if (add) D.createFolder(name).then(function (f) { state.folderAdd = false; if (f) state.folder = f.id; renderAll(); });
+    else D.renameFolder(state.folder, name).then(function () { state.folderEdit = false; renderAll(); });
+  });
   document.addEventListener('change', function (e) {
+    const mv = e.target.closest('select[data-move-task]');
+    if (mv) { mv.disabled = true; D.moveTask(mv.getAttribute('data-move-task'), mv.value || null).then(function () { renderAll(); }); return; }
     const cb = e.target.closest('input[type=checkbox][data-task]');
     if (cb) {
       const id = cb.getAttribute('data-task');
@@ -718,6 +810,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     document.getElementById('nt-assignee2').value = t.assignee2 || '';
     document.getElementById('nt-due').value = /^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? t.due : '';
     document.getElementById('nt-prio').value = t.priority;
+    document.getElementById('nt-folder').innerHTML = folderOptions(t.folder);
     document.getElementById('nt-err').style.display = 'none';
     dlg.showModal();
   });
@@ -728,6 +821,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     document.getElementById('nt-assignee2').innerHTML = '<option value="">بدون مسؤول ثاني</option>' + D.people.filter((p) => p.isActive !== false).map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.title) + ')</option>').join('');
     fillProject('');
     if (state.assignee) document.getElementById('nt-assignee').value = state.assignee;
+    document.getElementById('nt-folder').innerHTML = folderOptions(state.folder && state.folder !== 'none' ? state.folder : '');
     document.getElementById('nt-err').style.display = 'none';
     dlg.showModal();
   });
@@ -758,7 +852,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
         project: readProject(),
         assignee: document.getElementById('nt-assignee').value || null,
         assignee2: document.getElementById('nt-assignee2').value || null,
-        priority: document.getElementById('nt-prio').value
+        priority: document.getElementById('nt-prio').value,
+        folder: document.getElementById('nt-folder').value || null
       }).then(function (task) {
         if (submitBtn) submitBtn.disabled = false;
         if (!task) return;
@@ -772,7 +867,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       project: readProject(),
       assignee: document.getElementById('nt-assignee').value || null,
       assignee2: document.getElementById('nt-assignee2').value || null, due,
-      priority: document.getElementById('nt-prio').value, items
+      priority: document.getElementById('nt-prio').value, items,
+      folder: document.getElementById('nt-folder').value || null
     }).then(function (task) {
       if (submitBtn) submitBtn.disabled = false;
       if (!task) return;

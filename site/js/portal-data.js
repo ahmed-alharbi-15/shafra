@@ -5,6 +5,7 @@
 const PortalData = {
   people: [],
   tasks: [],
+  folders: [], // ملفات المهام: [{id, name}]
   moneyEntries: [],
 
   catLabels: { site: 'مواقع', app: 'تطبيقات', dash: 'داشبورد', student: 'مشاريع طلاب' },
@@ -58,7 +59,8 @@ const PortalData = {
       assignee: t.assignee == null ? null : String(t.assignee),
       assignee2: t.assignee2 == null ? null : String(t.assignee2),
       items: (t.items || []).map((i) => ({ text: i.text, done: !!i.done })),
-      link: t.link || ''
+      link: t.link || '',
+      folder: t.folder_id == null ? null : String(t.folder_id)
     };
   },
   _money(e) { return { id: e.id, name: e.name, cat: e.cat, amount: Number(e.amount), month: e.month, client: e.client || '', paid: e.paid !== false }; },
@@ -79,7 +81,8 @@ const PortalData = {
       if (!me || !Auth.isStaff(me)) return;
       const jobs = [
         Auth.request('/api/people').then((list) => { self.people = list.map((u) => self._person(Auth.normalize(u))); }),
-        Auth.request('/api/tasks').then((list) => { self.tasks = list.map((t) => self._task(t)); })
+        Auth.request('/api/tasks').then((list) => { self.tasks = list.map((t) => self._task(t)); }),
+        Auth.request('/api/tasks/folders').then((list) => { self.folders = list.map((f) => ({ id: String(f.id), name: f.name })); }).catch(() => { self.folders = []; })
       ];
       if (Auth.can('viewAccounts', me)) {
         jobs.push(Auth.request('/api/income').then((list) => { self.moneyEntries = list.map((e) => self._money(e)); }));
@@ -116,15 +119,35 @@ const PortalData = {
     return this.run(async () => this._replaceTask(await Auth.request('/api/tasks', { method: 'POST', body: {
       title: data.title, project: data.project, due: data.due || null, priority: data.priority,
       assignee: data.assignee ? Number(data.assignee) : null,
-      assignee2: data.assignee && data.assignee2 ? Number(data.assignee2) : null, items: data.items.map((i) => i.text)
+      assignee2: data.assignee && data.assignee2 ? Number(data.assignee2) : null, items: data.items.map((i) => i.text),
+      folder_id: data.folder ? Number(data.folder) : null
     } })));
   },
   updateTask(taskId, data) {
     return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId, { method: 'PATCH', body: {
       title: data.title, project: data.project, due: data.due, priority: data.priority,
       assignee: data.assignee ? Number(data.assignee) : null,
-      assignee2: data.assignee && data.assignee2 ? Number(data.assignee2) : null
+      assignee2: data.assignee && data.assignee2 ? Number(data.assignee2) : null,
+      folder_id: data.folder ? Number(data.folder) : null
     } })));
+  },
+  // ---------- ملفات المهام ----------
+  createFolder(name) {
+    return this.run(async () => { const f = await Auth.request('/api/tasks/folders', { method: 'POST', body: { name } }); const x = { id: String(f.id), name: f.name }; this.folders.push(x); return x; });
+  },
+  renameFolder(id, name) {
+    return this.run(async () => { const f = await Auth.request('/api/tasks/folders/' + id, { method: 'PATCH', body: { name } }); const x = this.folders.find((y) => y.id === String(id)); if (x) x.name = f.name; return x; });
+  },
+  deleteFolder(id) {
+    return this.run(async () => {
+      await Auth.request('/api/tasks/folders/' + id, { method: 'DELETE' });
+      this.folders = this.folders.filter((f) => f.id !== String(id));
+      this.tasks.forEach((t) => { if (t.folder === String(id)) t.folder = null; });
+      return true;
+    });
+  },
+  moveTask(taskId, folder) {
+    return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId, { method: 'PATCH', body: { folder_id: folder ? Number(folder) : null } })));
   },
   completeTask(taskId) {
     return this.run(async () => this._replaceTask(await Auth.request('/api/tasks/' + taskId + '/complete', { method: 'POST' })));

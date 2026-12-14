@@ -172,6 +172,7 @@ class TaskCreate(BaseModel):
     assignee2: int | None = None
     items: list[str | ItemOut] = []
     link: str | None = Field(default=None, max_length=500)
+    folder_id: int | None = None
 
 
 class TaskPatch(BaseModel):
@@ -182,6 +183,7 @@ class TaskPatch(BaseModel):
     assignee: int | None = None
     assignee2: int | None = None
     link: str | None = Field(default=None, max_length=500)
+    folder_id: int | None = None
 
 
 class ItemIn(BaseModel):
@@ -205,6 +207,20 @@ class TaskOut(BaseModel):
     completed_at: date | None
     created_at: datetime
     link: str | None = None
+    folder_id: int | None = None
+
+
+class FolderIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class FolderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    created_by: str = ""
+    created_at: datetime
 
 
 # ---------- Income ----------

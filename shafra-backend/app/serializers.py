@@ -40,6 +40,7 @@ def task_out(task: Task) -> TaskOut:
         completed_at=task.completed_at,
         created_at=task.created_at,
         link=task.link,
+        folder_id=task.folder_id,
     )
 
 

@@ -58,6 +58,7 @@ class Task(Base):
     seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # أول مرة شافها المسؤول
     seen_by: Mapped[str] = mapped_column(String(120), default="")
     link: Mapped[str | None] = mapped_column(String(500), nullable=True)  # رابط الموقع (اختياري)
+    folder_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)  # ملف المهام (اختياري)
     completed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -65,6 +66,17 @@ class Task(Base):
     items: Mapped[list["TaskItem"]] = relationship(
         back_populates="task", cascade="all, delete-orphan", order_by="TaskItem.id"
     )
+
+
+class TaskFolder(Base):
+    """ملف يجمع مهام (مثلاً: كل مهام عميل أو مشروع)"""
+
+    __tablename__ = "task_folders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    created_by: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class TaskItem(Base):
