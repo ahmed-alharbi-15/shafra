@@ -483,6 +483,7 @@
           <h3 style="margin: 0; font-size: 17px; font-weight: 700">التقارير <span id="rp-count" class="mono" style="font-size: 13px; color: #9AA1AC"></span></h3>
           <input id="rp-search" type="search" class="dt-in" placeholder="ابحث في التقارير والروابط…" aria-label="بحث في التقارير" style="max-width: 320px">
         </div>
+        <div id="rp-filters" role="group" aria-label="تصفية التقارير" style="display: flex; flex-wrap: wrap; gap: 8px"></div>
         <div id="dt-list-report" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; align-items: stretch"></div>
       </div>
 
@@ -1347,7 +1348,16 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   setInterval(function () { if (current === 'task' && tf === 'approved' && !document.hidden) load(); }, 60000);
 
   // ===== التقارير: كروت مرتبة + قارئ كامل + روابط كثيرة =====
-  var rpQuery = '', rpOpen = null;
+  var rpQuery = '', rpOpen = null, rpFilter = 'all';
+  // حالة التقرير: تم التنفيذ + الملف اللي ينحط فيه (اسم يختاره الأونر)
+  function rpDone(r) { return !!(r.meta || {}).done; }
+  function rpFolder(r) { return String((r.meta || {}).folder || '').trim(); }
+  function rpFolders() { var out = []; items.forEach(function (r) { if (r.kind === 'report') { var f = rpFolder(r); if (f && out.indexOf(f) < 0) out.push(f); } }); return out.sort(function (a, b) { return a.localeCompare(b, 'ar'); }); }
+  function rpPill(key, label, n, color) {
+    var on = rpFilter === key;
+    return '<button type="button" data-rpf="' + esc(key) + '" aria-pressed="' + on + '" style="display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 14px;border-radius:99px;font-family:inherit;font-size:13.5px;cursor:pointer;border:1px solid ' + (on ? 'var(--accent)' : '#333943') + ';background:' + (on ? 'var(--accent)' : 'transparent') + ';color:' + (on ? '#0D0F12' : (color || '#D7DBE1')) + ';font-weight:' + (on ? 700 : 500) + '">' + label + ' <span class="mono" style="font-size:12px;opacity:.75">' + n + '</span></button>';
+  }
+  function saveReportMeta(r, meta) { return Auth.request('/api/duet/' + r.id, { method: 'PATCH', body: { meta: meta } }).then(load).catch(function (x) { showErr(x.message); }); }
   function okUrl(u) { return /^https?:\/\/[^\s<>"']+$/i.test(u || ''); }
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
   function reportLinks(r) {
@@ -1386,13 +1396,22 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   function renderReports() {
     var rows = items.filter(function (i) { return i.kind === 'report'; });
     var q = rpQuery.trim().toLowerCase();
+    var FL = rpFolders();
+    if (rpFilter.indexOf('f:') === 0 && FL.indexOf(rpFilter.slice(2)) < 0) rpFilter = 'all';
+    var FOLDER_ICO = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>';
+    document.getElementById('rp-filters').innerHTML = rows.length ? rpPill('all', 'الكل', rows.length) + rpPill('todo', 'لسا ما تنفذت', rows.filter(function (r) { return !rpDone(r); }).length, '#FFD166') + rpPill('done', '✓ تم التنفيذ', rows.filter(rpDone).length, '#4ADE80') +
+      FL.map(function (f) { return rpPill('f:' + f, FOLDER_ICO + esc(f), rows.filter(function (r) { return rpFolder(r) === f; }).length); }).join('') : '';
+    rows = rows.filter(function (r) { return rpFilter === 'all' || (rpFilter === 'todo' ? !rpDone(r) : rpFilter === 'done' ? rpDone(r) : rpFolder(r) === rpFilter.slice(2)); });
+    rows.sort(function (a, b) { return (rpDone(a) - rpDone(b)) || String(b.created_at).localeCompare(String(a.created_at)); });
     var shown = !q ? rows : rows.filter(function (r) { return (r.title + ' ' + r.body + ' ' + reportLinks(r).map(function (l) { return l.url + ' ' + l.label; }).join(' ')).toLowerCase().indexOf(q) >= 0; });
     document.getElementById('rp-count').textContent = rows.length ? '(' + (q ? shown.length + ' من ' : '') + rows.length + ')' : '';
     var el = document.getElementById('dt-list-report');
     var empty = '<p style="grid-column:1/-1;margin:0;padding:28px;text-align:center;color:#9AA1AC;background:#15181D;border:1px dashed #333943;border-radius:16px">' + (q ? 'ما فيه تقارير تطابق البحث.' : 'ما فيه تقارير للحين.') + '</p>';
     el.innerHTML = waiting('report') + (shown.length ? shown.map(function (r) {
       var L = reportLinks(r), main = L[0], t = cleanTitle(r.title);
-      return '<article class="rp-card" tabindex="0" role="button" data-rp="' + r.id + '" aria-label="فتح تقرير ' + esc(t) + '">' +
+      var dn = rpDone(r), fo = rpFolder(r);
+      return '<article class="rp-card" tabindex="0" role="button" data-rp="' + r.id + '" aria-label="فتح تقرير ' + esc(t) + '"' + (dn ? ' style="border-color:#1F4A2E;background:#131A16"' : '') + '>' +
+        ((dn || fo) ? '<div style="display:flex;flex-wrap:wrap;gap:6px">' + (dn ? '<span class="dt-chip" style="color:#4ADE80;background:rgba(74,222,128,.12);font-weight:600">✓ تم التنفيذ</span>' : '') + (fo ? '<span class="dt-chip" style="display:inline-flex;align-items:center;gap:5px;color:#C9E89A;background:#171C12">' + FOLDER_ICO + esc(fo) + '</span>' : '') + '</div>' : '') +
         '<div style="display:flex;gap:12px;align-items:center"><span class="rp-av">' + esc(t.trim().charAt(0)) + '</span><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(t) + '</span>' +
         (main ? '<span dir="ltr" style="font-size:12.5px;color:#9EC5FF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right">' + esc(host(main.url)) + '</span>' : '<span style="font-size:12.5px;color:#8C939E">بدون رابط</span>') + '</span></div>' +
         '<p class="rp-prev">' + esc(preview(r.body)) + '</p>' +
@@ -1401,6 +1420,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if (rpOpen) { var still = byId(rpOpen); if (still) fillReader(still); }
   }
   document.getElementById('rp-search').addEventListener('input', function (e) { rpQuery = e.target.value; renderReports(); });
+  document.getElementById('rp-filters').addEventListener('click', function (e) { var b = e.target.closest('[data-rpf]'); if (b) { rpFilter = b.dataset.rpf; renderReports(); } });
 
   var dlg = document.createElement('dialog'); dlg.id = 'rp-dlg'; document.body.appendChild(dlg);
   function fillReader(r) {
@@ -1409,6 +1429,21 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       '<div style="display:flex;flex-direction:column;gap:4px;min-width:0"><h2 style="margin:0;font-size:20px;font-weight:700">' + esc(t) + '</h2><span style="font-size:12.5px;color:#8C939E">' + when(r.created_at) + ' · ' + esc(r.created_by || '') + '</span></div>' +
       '<button type="button" data-rp-close aria-label="إغلاق" class="dt-btn" style="flex:none;width:44px;padding:0">✕</button></div>' +
       '<div style="padding:18px 22px 24px;display:flex;flex-direction:column;gap:18px">' +
+        (function () {
+          var m = r.meta || {}, dn = rpDone(r), fo = rpFolder(r), FL = rpFolders();
+          return '<section style="display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:14px;background:' + (dn ? '#131A16' : '#15181D') + ';border:1px solid ' + (dn ? '#1F4A2E' : '#22262D') + '">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+              '<span style="display:flex;flex-direction:column;gap:3px"><strong style="font-size:14px;color:' + (dn ? '#4ADE80' : '#F2F3F5') + '">' + (dn ? '✓ تم التنفيذ' : 'لسا ما تنفذ') + '</strong>' +
+              (dn && (m.done_by || m.done_at) ? '<span style="font-size:12px;color:#8C939E">' + esc(m.done_by || '') + (m.done_at ? ' · ' + when(m.done_at) : '') + '</span>' : '<span style="font-size:12px;color:#8C939E">لما تخلص اللي في التقرير اضغط الزر</span>') + '</span>' +
+              (dn ? '<button type="button" class="dt-btn" data-rp-undone>إلغاء «تم التنفيذ»</button>' : '<button type="button" class="dt-btn" data-rp-done style="background:#4ADE80;border-color:#4ADE80;color:#0D0F12;font-weight:700">✓ تم التنفيذ</button>') +
+            '</div>' +
+            '<form data-rp-folder novalidate style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:12px;border-top:1px solid #22262D">' +
+              '<span style="font-size:13px;color:#9AA1AC;display:inline-flex;align-items:center;gap:6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>الملف</span>' +
+              '<select name="pick" class="dt-in" aria-label="اختر الملف" style="flex:1 1 180px;max-width:260px"><option value="">بدون ملف</option>' + FL.map(function (f) { return '<option' + (f === fo ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '<option value="__new">＋ ملف جديد…</option></select>' +
+              '<input name="newname" class="dt-in" maxlength="60" placeholder="اسم الملف الجديد" aria-label="اسم الملف الجديد" style="display:none;flex:1 1 180px;max-width:260px">' +
+              '<button type="submit" class="dt-btn dt-ok">حفظ</button>' +
+            '</form></section>';
+        })() +
         '<section style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;background:#15181D;border:1px solid #22262D">' +
           '<div style="display:flex;justify-content:space-between;align-items:center"><strong style="font-size:14px">الروابط</strong><span style="font-size:12px;color:#8C939E">' + L.length + '</span></div>' +
           (L.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px">' + L.map(function (l, i) {
@@ -1436,7 +1471,22 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     return Auth.request('/api/duet/' + r.id, { method: 'PATCH', body: { meta: { url: main ? main.url : null, links: rest } } }).then(load).catch(function (x) { if (errEl) { errEl.textContent = x.message; errEl.style.display = 'block'; } });
   }
   var rpDelArm = false;
+  dlg.addEventListener('change', function (e) {
+    if (e.target.name === 'pick' && e.target.closest('[data-rp-folder]')) {
+      var nn = e.target.form.elements.newname; nn.style.display = e.target.value === '__new' ? '' : 'none'; if (e.target.value === '__new') nn.focus();
+    }
+  });
   dlg.addEventListener('submit', function (e) {
+    var ff = e.target.closest('[data-rp-folder]');
+    if (ff) {
+      e.preventDefault();
+      var r0 = byId(rpOpen); if (!r0) return;
+      var pick = ff.elements.pick.value, name = pick === '__new' ? ff.elements.newname.value.trim() : pick;
+      if (pick === '__new' && !name) { ff.elements.newname.focus(); return; }
+      ff.querySelector('button[type=submit]').disabled = true;
+      saveReportMeta(r0, { folder: name.slice(0, 60) });
+      return;
+    }
     var f = e.target.closest('[data-rp-add]'); if (!f) return; e.preventDefault();
     var r = byId(rpOpen); if (!r) return;
     var u = f.elements.url.value.trim(), lb = f.elements.label.value.trim(), err = dlg.querySelector('[data-rp-err]');
@@ -1455,6 +1505,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if (b.hasAttribute('data-rp-close')) { dlg.close(); return; }
     if (!r) return;
     if (b.dataset.rpUnlink != null) { var L = reportLinks(r); L.splice(+b.dataset.rpUnlink, 1); b.disabled = true; saveLinks(r, L, dlg.querySelector('[data-rp-err]')); return; }
+    if (b.hasAttribute('data-rp-done')) { b.disabled = true; saveReportMeta(r, { done: true, done_at: new Date().toISOString(), done_by: (me && me.name) || '' }); return; }
+    if (b.hasAttribute('data-rp-undone')) { b.disabled = true; saveReportMeta(r, { done: false, done_at: null, done_by: '' }); return; }
     if (b.hasAttribute('data-rp-copy')) {
       var txt = cleanTitle(r.title) + '\n' + reportLinks(r).map(function (l) { return (l.label ? l.label + ': ' : '') + l.url; }).join('\n') + '\n\n' + r.body;
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { b.textContent = 'انسخ'; setTimeout(function () { b.textContent = 'نسخ التقرير'; }, 1500); }).catch(function () {});
