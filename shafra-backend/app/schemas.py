@@ -419,6 +419,8 @@ class ChatSummaryRow(BaseModel):
     channel: str
     last_id: int
     last_user_id: int | None
+    last_user_name: str = ""  # للتنبيه: مين أرسل
+    last_text: str = ""  # أول جزء من آخر رسالة
 
 
 class AnnouncementIn(BaseModel):

@@ -170,7 +170,8 @@ def chat_summary(viewer: User = Depends(require_staff), db: Session = Depends(ge
     out = []
     for ch, last_id in rows:
         last = db.get(ChatMessage, last_id)
-        out.append(ChatSummaryRow(channel=ch, last_id=last_id, last_user_id=last.user_id if last else None))
+        out.append(ChatSummaryRow(channel=ch, last_id=last_id, last_user_id=last.user_id if last else None,
+                                  last_user_name=(last.user_name if last else "") or "", last_text=((last.text if last else "") or "")[:140]))
     return out
 
 

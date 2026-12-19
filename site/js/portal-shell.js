@@ -114,6 +114,11 @@
       const s = rd(SEEN, {});
       const n = state.rows.filter((r) => r.last_user_id !== mine && r.last_id > (s[r.channel] || 0)).length;
       badgeStyle(document.getElementById('count-chat'), n);
+      document.querySelectorAll('.portal-bottomnav a[data-nav="chat"]').forEach(function (a) {
+        let d = a.querySelector('.bn-dot');
+        if (n && !d) { d = document.createElement('i'); d.className = 'bn-dot'; d.setAttribute('aria-label', n + ' محادثات فيها رسائل جديدة'); d.style.cssText = 'position:absolute;top:6px;left:50%;margin-left:6px;width:9px;height:9px;border-radius:50%;background:#B8F34A;box-shadow:0 0 0 2px #0D0F12'; a.style.position = 'relative'; a.appendChild(d); }
+        if (!n && d) d.remove();
+      });
       document.title = (n ? '(' + n + ') ' : '') + document.title.replace(/^\(\d+\)\s*/, '');
       window.dispatchEvent(new CustomEvent('chat-summary'));
     }
@@ -123,14 +128,56 @@
         if (state.prev) {
           rows.forEach(function (r) {
             const before = state.prev[r.channel] || 0;
-            if (r.last_id > before && r.last_user_id !== mine && r.last_id > (s[r.channel] || 0) && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
-              try { new Notification('رسالة جديدة في شفرة', { body: r.channel === 'general' ? 'في الشات العام' : r.channel === 'admins' ? 'في شات الإدارة' : 'رسالة خاصة', icon: 'icon-192.png' }); } catch (e) {}
+            if (!(r.last_id > before && r.last_user_id !== mine && r.last_id > (s[r.channel] || 0))) return;
+            // لو هو فاتح نفس المحادثة الحين، ما نزعجه
+            if (!document.hidden && window.PortalChat.viewing && window.PortalChat.viewing() === r.channel) return;
+            const where = r.channel === 'general' ? 'الشات العام' : r.channel === 'admins' ? 'شات الإدارة' : 'رسالة خاصة';
+            if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+              try { new Notification(where + (r.last_user_name ? ' · ' + r.last_user_name : ''), { body: r.last_text || 'رسالة جديدة', icon: 'icon-192.png', tag: 'chat-' + r.channel }); } catch (e) {}
             }
+            chatToast(r, where);
           });
         }
         state.prev = {}; rows.forEach(function (r) { state.prev[r.channel] = r.last_id; });
         state.rows = rows; recount();
       }).catch(function () {});
+    }
+    // تنبيه فوق الشاشة لما توصل رسالة جديدة
+    function openChannel(ch) {
+      if (window.ChatUI && window.ChatUI.select) { if (location.hash !== '#chat') location.hash = '#chat'; window.ChatUI.select(ch); return; }
+      try { sessionStorage.setItem('shafra_open_ch', ch); } catch (e) {}
+      location.href = 'team.html#chat';
+    }
+    function chatToast(r, where) {
+      let box = document.getElementById('chat-toasts');
+      if (!box) {
+        box = document.createElement('div'); box.id = 'chat-toasts'; box.setAttribute('aria-live', 'polite');
+        box.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10001;display:flex;flex-direction:column;gap:8px;width:min(420px,94vw);pointer-events:none';
+        document.body.appendChild(box);
+      }
+      const old = box.querySelector('[data-ch="' + r.channel + '"]'); if (old) old.remove();
+      const el = document.createElement('div');
+      el.setAttribute('data-ch', r.channel); el.setAttribute('role', 'status');
+      el.style.cssText = 'pointer-events:auto;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#15181D;border:1px solid #3A4A1C;box-shadow:0 14px 34px rgba(0,0,0,.55);color:#F2F3F5;cursor:pointer;transition:opacity .25s,transform .25s;opacity:0;transform:translateY(-8px)';
+      const av = document.createElement('span');
+      av.textContent = (r.last_user_name || '؟').trim().charAt(0);
+      av.style.cssText = 'flex:none;position:relative;width:38px;height:38px;border-radius:11px;background:#1E2228;color:#B8F34A;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:16px';
+      const dot = document.createElement('i'); dot.style.cssText = 'position:absolute;top:-3px;left:-3px;width:11px;height:11px;border-radius:50%;background:#B8F34A;border:2px solid #15181D'; av.appendChild(dot);
+      const tx = document.createElement('div'); tx.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:2px';
+      const h = document.createElement('div'); h.style.cssText = 'font-size:13px;color:#9AA1AC'; h.textContent = where;
+      const who = document.createElement('b'); who.style.cssText = 'color:#F2F3F5;font-weight:700;margin-inline-end:6px'; who.textContent = r.last_user_name || '';
+      const body = document.createElement('div'); body.style.cssText = 'font-size:14px;line-height:1.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      body.appendChild(who); body.appendChild(document.createTextNode(r.last_text || 'رسالة جديدة'));
+      tx.appendChild(h); tx.appendChild(body);
+      const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'إغلاق'); x.textContent = '✕';
+      x.style.cssText = 'flex:none;width:32px;height:32px;border-radius:8px;border:0;background:transparent;color:#9AA1AC;font-size:14px;cursor:pointer';
+      el.appendChild(av); el.appendChild(tx); el.appendChild(x);
+      const close = function () { el.style.opacity = '0'; el.style.transform = 'translateY(-8px)'; setTimeout(function () { el.remove(); }, 260); };
+      x.addEventListener('click', function (e) { e.stopPropagation(); close(); });
+      el.addEventListener('click', function () { close(); openChannel(r.channel); });
+      box.appendChild(el);
+      requestAnimationFrame(function () { el.style.opacity = '1'; el.style.transform = 'none'; });
+      setTimeout(close, 7000);
     }
     function banner(a) {
       let box = document.getElementById('ann-box');
@@ -161,7 +208,8 @@
     }
     window.PortalAnnounce = { refresh: pollAnn };
     setTimeout(function () { pollSummary(); pollAnn(); }, 1200);
-    setInterval(function () { if (!document.hidden) { pollSummary(); pollAnn(); } }, 15000);
+    setInterval(function () { pollSummary(); }, 8000); // يشتغل حتى لو الصفحة بالخلفية عشان تنبيه الجهاز
+    setInterval(function () { if (!document.hidden) pollAnn(); }, 15000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { pollSummary(); pollAnn(); } });
   }
 

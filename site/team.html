@@ -1047,7 +1047,16 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
 
     renderList();
     clearInterval(st.timer); st.timer = setInterval(tick, 3000);
-    window.ChatUI = { open: function () { renderList(); load(); window.PortalChat.poll(); } };
+    window.ChatUI = {
+      open: function () {
+        let want = null; try { want = sessionStorage.getItem('shafra_open_ch'); sessionStorage.removeItem('shafra_open_ch'); } catch (e) {}
+        if (want) st.ch = want;
+        renderList(); load(); window.PortalChat.poll();
+      },
+      select: function (ch) { select(ch); }
+    };
+    // يعرف البوابة وش المحادثة المفتوحة الحين عشان ما يطلع تنبيه لها
+    window.PortalChat.viewing = function () { return document.getElementById('view-chat').style.display !== 'none' ? st.ch : null; };
     if (location.hash === '#chat') window.ChatUI.open();
   };
   PortalData.ready.then(startup);
