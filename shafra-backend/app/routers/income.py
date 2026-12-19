@@ -67,10 +67,10 @@ def list_obligations(_: User = Depends(require("viewObligations")), db: Session 
 
 @obligations_router.post("", response_model=ObligationOut, status_code=201)
 def add_obligation(data: ObligationIn, user: User = Depends(require("viewObligations")), db: Session = Depends(get_db)):
-    ob = Obligation(name=data.name.strip(), amount=data.amount, period=data.period,
+    ob = Obligation(name=data.name.strip(), amount=data.amount, period=data.period, currency=data.currency,
                     renew_date=data.renew_date, note=data.note.strip())
     db.add(ob)
-    log_activity(db, user, "التزام جديد", f"{ob.name} — {ob.amount:g} ر.س")
+    log_activity(db, user, "التزام جديد", f"{ob.name} — {ob.amount:g} {'$' if ob.currency == 'USD' else 'ر.س'}")
     db.commit()
     db.refresh(ob)
     return ob

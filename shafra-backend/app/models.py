@@ -117,6 +117,7 @@ class Obligation(Base):
     name: Mapped[str] = mapped_column(String(200))
     amount: Mapped[float] = mapped_column(Float)
     period: Mapped[str] = mapped_column(String(10), default="monthly")  # monthly | yearly | once
+    currency: Mapped[str] = mapped_column(String(3), default="USD")  # USD | SAR
     renew_date: Mapped[date | None] = mapped_column(Date, nullable=True)  # تاريخ التجديد/الاستحقاق
     note: Mapped[str] = mapped_column(String(300), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

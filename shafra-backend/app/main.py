@@ -32,6 +32,7 @@ def migrate_schema() -> None:
     cols = {c["name"] for c in inspect(engine).get_columns("users")}
     ts = "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"
     task_cols = {c["name"] for c in inspect(engine).get_columns("tasks")}
+    ob_cols = {c["name"] for c in inspect(engine).get_columns("obligations")}
     with engine.begin() as conn:
         if "assignee2_id" not in task_cols:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN assignee2_id INTEGER"))
@@ -43,6 +44,8 @@ def migrate_schema() -> None:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN link VARCHAR(500)"))
         if "folder_id" not in task_cols:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN folder_id INTEGER"))
+        if "currency" not in ob_cols:  # الالتزامات القديمة انكتبت بالريال
+            conn.execute(text("ALTER TABLE obligations ADD COLUMN currency VARCHAR(3) DEFAULT 'SAR'"))
         if "last_login_at" not in cols:
             conn.execute(text(f"ALTER TABLE users ADD COLUMN last_login_at {ts}"))
         if "is_active" not in cols:

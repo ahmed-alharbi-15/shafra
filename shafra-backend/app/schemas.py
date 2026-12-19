@@ -300,6 +300,7 @@ class ObligationIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     amount: float = Field(gt=0)
     period: Period = "monthly"
+    currency: Literal["USD", "SAR"] = "USD"
     renew_date: date | None = None
     note: str = Field(default="", max_length=300)
 
@@ -308,6 +309,7 @@ class ObligationUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     amount: float | None = Field(default=None, gt=0)
     period: Period | None = None
+    currency: Literal["USD", "SAR"] | None = None
     renew_date: date | None = None
     note: str | None = Field(default=None, max_length=300)
 
@@ -319,6 +321,7 @@ class ObligationOut(BaseModel):
     name: str
     amount: float
     period: str
+    currency: str = "SAR"
     renew_date: date | None = None
     note: str = ""
     created_at: datetime
