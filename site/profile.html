@@ -264,7 +264,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       (P.domains.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">' + P.domains.map((x) => '<span style="font-size:12px;padding:4px 10px;border-radius:99px;background:#1E2228;color:#D7DBE1">' + esc(x) + '</span>').join('') + '</div>' : '') +
       (mine ? '<a href="account.html" style="font-size:14px;color:var(--accent)">تعديل بياناتي ومجالي ولغاتي ←</a>' : '');
 
-    const openT = D.tasks.filter((t) => t.assignee === P.id && D.statusOf(t) !== 'done');
+    const openT = D.tasks.filter((t) => D.assigneesOf(t).includes(P.id) && D.statusOf(t) !== 'done');
     document.getElementById('p-open-count').textContent = String(openT.length);
     document.getElementById('p-opencount2').textContent = String(openT.length);
 
@@ -280,12 +280,13 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     }
 
     const hist = P.history.map(function (h) {
-      const diff = Math.round((new Date(h.done) - new Date(h.due)) / DAY);
-      const late = diff > 0;
-      const label = diff > 0 ? 'متأخر ' + D.daysLabel(diff) : (diff < 0 ? 'قبل الموعد بـ' + D.daysLabel(-diff) : 'في الموعد');
-      return { title: h.title, project: h.project, due: D.formatArabicDate(h.due), done: D.formatArabicDate(h.done), label, late, diff };
+      // مهمة بدون موعد تنحسب منجزة وفي الموعد
+      const diff = h.due ? Math.round((new Date(h.done) - new Date(h.due)) / DAY) : null;
+      const late = diff !== null && diff > 0;
+      const label = diff === null ? 'بدون موعد' : diff > 0 ? 'متأخر ' + D.daysLabel(diff) : (diff < 0 ? 'قبل الموعد بـ' + D.daysLabel(-diff) : 'في الموعد');
+      return { title: h.title, project: h.project, due: h.due ? D.formatArabicDate(h.due) : '—', done: D.formatArabicDate(h.done), label, late, diff };
     });
-    const onTime = hist.filter((h) => h.diff <= 0).length;
+    const onTime = hist.filter((h) => !h.late).length;
     const onPct = hist.length ? Math.round(onTime / hist.length * 100) : 0;
     const lates = hist.filter((h) => h.diff > 0);
     const avgLate = lates.length ? (lates.reduce((n, h) => n + h.diff, 0) / lates.length).toFixed(1) : '0';
