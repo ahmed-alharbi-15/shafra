@@ -8,7 +8,7 @@ from sqlalchemy import inspect, select, text
 
 from .config import get_settings
 from .database import Base, SessionLocal, engine
-from .models import SCHEMA_VERSION, AppMeta, User
+from .models import SCHEMA_VERSION, AppMeta, User, Work
 from .routers import auth, contact, income, people, tasks, works
 from .security import hash_password
 
@@ -54,6 +54,18 @@ def migrate_schema() -> None:
             conn.execute(text("ALTER TABLE users ADD COLUMN staff_note TEXT DEFAULT ''"))
         if engine.dialect.name == "postgresql":  # الصور المرفوعة أطول من 500 حرف
             conn.execute(text("ALTER TABLE works ALTER COLUMN image_url TYPE TEXT"))
+    # «مشاريع طلاب» انشالت من الموقع: الأعمال اللي نوعها طلاب بس تنحذف، والباقي ينشال منها النوع
+    with SessionLocal() as db:
+        for w in db.scalars(select(Work)).all():
+            if "student" in (w.cats or []):
+                rest = [c for c in w.cats if c != "student"]
+                if rest:
+                    w.cats = rest
+                else:
+                    db.delete(w)
+        db.execute(text("UPDATE income SET cat = 'site' WHERE cat = 'student'"))
+        db.execute(text("UPDATE contact_requests SET kind = 'other' WHERE kind = 'student'"))
+        db.commit()
     with SessionLocal() as db:
         row = db.get(AppMeta, "schema_version")
         if row is None:

@@ -161,49 +161,5 @@ const ProjectsData = [
       backend: { owner: 'نايف الحربي', items: ['[TECH STACK]'] }
     },
     gallery: ['[لقطة: الشاشة الرئيسية]', '[لقطة: تقرير أو جدول]']
-  },
-  {
-    id: 'student-1',
-    personal: false,
-    filterCats: 'student',
-    kind: 'code',
-    tags: ['مشروع طلاب'],
-    title: '[اسم مشروع التخرج]',
-    summary: '[الجامعة والتخصص + وش سوى المشروع]',
-    metaDescription: '[الجامعة والتخصص + وش سوى المشروع]',
-    meta: { type: 'مشروع تخرج', audience: '[الجهة المستفيدة]', year: '[السنة]', url: '[رابط المشروع]' },
-    heroNote: '[ضع هنا لقطة شاشة حقيقية من المشروع]',
-    challenge: { title: '[عنوان التحدي]', body: '[صف متطلب مشروع التخرج اللي احتجتوا تحلونه]' },
-    solution: { title: '[عنوان الحل]', body: '[صف الحل اللي بنيتوه للطالب]' },
-    features: [
-      { icon: 'spark', title: '[ميزة 1]', body: '[وصف مختصر للميزة]' }
-    ],
-    stack: {
-      frontend: { owner: 'أحمد الحربي', items: ['[TECH STACK]'] },
-      backend: { owner: 'نايف الحربي', items: ['[TECH STACK]'] }
-    },
-    gallery: ['[لقطة: الشاشة الرئيسية]']
-  },
-  {
-    id: 'student-2',
-    personal: false,
-    filterCats: 'student',
-    kind: 'code',
-    tags: ['مشروع طلاب'],
-    title: '[اسم مشروع مقرر جامعي]',
-    summary: '[المقرر + فكرة المشروع]',
-    metaDescription: '[المقرر + فكرة المشروع]',
-    meta: { type: 'مشروع مقرر', audience: '[الجهة المستفيدة]', year: '[السنة]', url: '[رابط المشروع]' },
-    heroNote: '[ضع هنا لقطة شاشة حقيقية من المشروع]',
-    challenge: { title: '[عنوان التحدي]', body: '[صف متطلب المقرر اللي احتجتوا تحلونه]' },
-    solution: { title: '[عنوان الحل]', body: '[صف الحل اللي بنيتوه للطالب]' },
-    features: [
-      { icon: 'bolt', title: '[ميزة 1]', body: '[وصف مختصر للميزة]' }
-    ],
-    stack: {
-      frontend: { owner: 'أحمد الحربي', items: ['[TECH STACK]'] },
-      backend: { owner: 'نايف الحربي', items: ['[TECH STACK]'] }
-    },
-    gallery: ['[لقطة: الشاشة الرئيسية]']
   }
 ];

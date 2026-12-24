@@ -168,7 +168,6 @@
               <option value="site">مواقع</option>
               <option value="app">تطبيقات</option>
               <option value="dash">داشبورد</option>
-              <option value="student">مشاريع طلاب</option>
             </select>
           </label>
           <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #B4BAC4">المبلغ (ريال)
@@ -299,7 +298,6 @@
           <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: #D7DBE1; cursor: pointer"><input type="checkbox" name="w-cat" value="site" checked style="width: 15px; height: 15px; margin: 0">موقع</label>
           <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: #D7DBE1; cursor: pointer"><input type="checkbox" name="w-cat" value="app" style="width: 15px; height: 15px; margin: 0">تطبيق</label>
           <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: #D7DBE1; cursor: pointer"><input type="checkbox" name="w-cat" value="dash" style="width: 15px; height: 15px; margin: 0">داشبورد</label>
-          <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: #D7DBE1; cursor: pointer"><input type="checkbox" name="w-cat" value="student" style="width: 15px; height: 15px; margin: 0">مشروع طلاب</label>
           <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: #D7DBE1; cursor: pointer; margin-inline-start: auto"><input id="w-pub" type="checkbox" checked style="width: 15px; height: 15px; margin: 0">انشره الحين</label>
         </fieldset>
         <p id="w-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px"></p>
@@ -718,7 +716,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     var me = Auth.current();
     var box = document.getElementById('works-admin');
     if (!me || !Auth.can('viewAccounts', me)) { if (box) box.remove(); return; }
-    var CAT = { site: 'موقع', app: 'تطبيق', dash: 'داشبورد', student: 'مشروع طلاب' };
+    var CAT = { site: 'موقع', app: 'تطبيق', dash: 'داشبورد' };
     var list = document.getElementById('work-list'), empty = document.getElementById('work-empty'), err = document.getElementById('w-err');
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function showErr(m) { err.textContent = m || ''; err.style.display = m ? '' : 'none'; }
@@ -863,7 +861,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if (!me || !Auth.can('viewRequests', me)) { if (box) box.remove(); return; }
     var TYPE = {
       site: ['موقع', '#7CC4FF'], app: ['تطبيق', '#C79BFF'], dash: ['داشبورد', '#FFB547'],
-      student: ['مشروع طلاب', '#6FE3A8'], support: ['خدمة عملاء', '#FF8FB1'], other: ['شي ثاني', '#B4BAC4']
+      support: ['خدمة عملاء', '#FF8FB1'], other: ['شي ثاني', '#B4BAC4']
     };
     var list = document.getElementById('req-list'), detail = document.getElementById('req-detail');
     var stats = document.getElementById('req-stats'), filters = document.getElementById('req-filters'), q = document.getElementById('req-q');

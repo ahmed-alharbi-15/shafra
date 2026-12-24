@@ -1066,10 +1066,8 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       d.showModal();
     });
     // تنبيهات الجهاز
-    const nb = document.getElementById('chat-notify');
-    function syncNb() { nb.style.display = ('Notification' in window && Notification.permission === 'default') ? '' : 'none'; }
-    nb.addEventListener('click', function () { Notification.requestPermission().then(syncNb); });
-    syncNb();
+    // زر #chat-notify يديره portal-shell.js (إشعارات الجهاز حتى لو الموقع مقفل)
+    window.dispatchEvent(new CustomEvent('push-state'));
 
     renderList();
     clearInterval(st.timer); st.timer = setInterval(tick, 3000);

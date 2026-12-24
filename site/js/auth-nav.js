@@ -128,7 +128,7 @@
 
   // جرس الإشعارات: للـ Owner والأدمن فقط — يفتح قائمة منسدلة بالطلبات الجديدة (من صفحة تواصل وخدمة العملاء) بدون ما ينقلك لصفحة ثانية
   if (Auth.can && Auth.can('viewAccounts', me) && links.length) {
-    const TYPE = { site: 'موقع', app: 'تطبيق', dash: 'داشبورد', student: 'مشروع طلاب', other: 'شي ثاني', support: 'خدمة عملاء' };
+    const TYPE = { site: 'موقع', app: 'تطبيق', dash: 'داشبورد', other: 'شي ثاني', support: 'خدمة عملاء' };
     const esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     let rows = [];
 

@@ -320,7 +320,7 @@ from datetime import date as _date, datetime as _dt, timezone as _tz
 duet_router = APIRouter(prefix="/api/duet", tags=["Claude Duet"])
 
 DUET_SYSTEM = (
-    "أنت Claude Duet، مساعد داخلي لأونرز استوديو «شفرة» للبرمجة (مواقع، تطبيقات، لوحات تحكم، مشاريع طلاب). "
+    "أنت Claude Duet، مساعد داخلي لأونرز استوديو «شفرة» للبرمجة (مواقع، تطبيقات، لوحات تحكم). "
     "اكتب بعربية واضحة وإملاء صحيح وبدون إيموجي. اعتمد فقط على البيانات المعطاة لك، ولا تخترع أرقامًا أو أسماء أو مواعيد. "
     "إذا البيانات ما تكفي قل ذلك بوضوح. رد دائمًا بكائن JSON واحد فقط بدون أي نص قبله أو بعده."
 )
@@ -670,7 +670,7 @@ MCP_TOOLS = [
      "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "enum": sorted(REQUEST_STATUSES)}}}},
     {"name": "add_client_lead", "description": "يضيف عميل محتمل لطلبات العملاء.",
      "inputSchema": {"type": "object", "required": ["name", "message"], "properties": {
-         "name": {"type": "string"}, "kind": {"type": "string", "description": "site | app | dash | student"},
+         "name": {"type": "string"}, "kind": {"type": "string", "description": "site | app | dash"},
          "contact": {"type": "string"}, "message": {"type": "string"}, "notes": {"type": "string"}}}},
     {"name": "update_client_request", "description": "يغيّر حالة طلب عميل أو يضيف ملاحظة.",
      "inputSchema": {"type": "object", "required": ["id"], "properties": {

@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-Category = Literal["site", "app", "dash", "student"]
+Category = Literal["site", "app", "dash"]
 AssignableRole = Literal["admin", "moderator", "employee", "client"]
 Priority = Literal["عالية", "متوسطة", "منخفضة"]
 Status = Literal["متاح", "مشغول", "إجازة"]
@@ -402,6 +402,20 @@ class ActivityOut(BaseModel):
 
 
 # ---------- Chat / Announcements ----------
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=10, max_length=200)
+    auth: str = Field(min_length=4, max_length=100)
+
+
+class PushSubIn(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=2000)
+    keys: PushKeys
+
+
+class PushEndpointIn(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=2000)
+
+
 class ChatIn(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
 

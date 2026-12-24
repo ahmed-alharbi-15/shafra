@@ -96,8 +96,50 @@
     Auth.request('/api/contact/admin/all').then(function (rows) { badgeStyle(document.getElementById('count-requests'), rows.filter(function (r) { return !r.is_read; }).length); }).catch(function () {});
   }
 
+  /* ---------- إشعارات الجهاز (Web Push): توصل حتى لو الموقع مقفل ---------- */
+  const Push = window.PortalPush = (function () {
+    const ok = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    let reg = null, active = false;
+    const b64 = (s) => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+    function ready() { if (!ok) return Promise.resolve(null); if (!reg) reg = navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }); return reg; }
+    async function sync() { // يربط الجهاز بالحساب لو الإذن موجود
+      if (!ok || Notification.permission !== 'granted') { active = false; return false; }
+      const r = await ready(); let sub = await r.pushManager.getSubscription();
+      if (!sub) { const k = await Auth.request('/api/push/key'); sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(k.key) }); }
+      await Auth.request('/api/push/subscribe', { method: 'POST', body: sub.toJSON() });
+      active = true; window.dispatchEvent(new CustomEvent('push-state')); return true;
+    }
+    return {
+      supported: ok, ios: ios, standalone: standalone,
+      active: () => active,
+      needsInstall: () => ios && !standalone, // الآيفون: لازم يضاف للشاشة الرئيسية أول
+      async enable() {
+        if (!ok) return false;
+        const p = await Notification.requestPermission();
+        window.dispatchEvent(new CustomEvent('push-state'));
+        if (p !== 'granted') return false;
+        try { return await sync(); } catch (e) { return false; }
+      },
+      async off() { // عند تسجيل الخروج: الجهاز ما يوصله إشعارات الحساب
+        try { const r = await ready(); const sub = r && await r.pushManager.getSubscription(); if (sub) { await Auth.request('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); } } catch (e) {}
+        active = false;
+      },
+      sync: function () { return sync().catch(function () { return false; }); }
+    };
+  })();
+  // فتح المحادثة من الإشعار: team.html?ch=<القناة>#chat
+  (function () {
+    const ch = new URLSearchParams(location.search).get('ch');
+    if (!ch) return;
+    try { sessionStorage.setItem('shafra_open_ch', ch); } catch (e) {}
+    history.replaceState(null, '', location.pathname + location.hash);
+  })();
+
   /* ---------- الشات: غير المقروء + تنبيهات الجهاز، والتنبيه العام من الـ Owner ---------- */
   if (isStaff) {
+    Push.sync();
     const SEEN = 'shafra_chat_seen_' + me.id, ANN = 'shafra_ann_seen_' + me.id;
     const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
     const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -132,7 +174,7 @@
             // لو هو فاتح نفس المحادثة الحين، ما نزعجه
             if (!document.hidden && window.PortalChat.viewing && window.PortalChat.viewing() === r.channel) return;
             const where = r.channel === 'general' ? 'الشات العام' : r.channel === 'admins' ? 'شات الإدارة' : 'رسالة خاصة';
-            if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+            if (document.hidden && !Push.active() && 'Notification' in window && Notification.permission === 'granted') {
               try { new Notification(where + (r.last_user_name ? ' · ' + r.last_user_name : ''), { body: r.last_text || 'رسالة جديدة', icon: 'icon-192.png', tag: 'chat-' + r.channel }); } catch (e) {}
             }
             chatToast(r, where);
@@ -195,7 +237,7 @@
       x.style.cssText = 'flex:none;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#0D0F12;color:#B8F34A;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer';
       x.addEventListener('click', function () { el.remove(); });
       el.appendChild(t); el.appendChild(x); box.appendChild(el);
-      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) { try { new Notification('تنبيه من ' + a.user_name, { body: a.text, icon: 'icon-192.png' }); } catch (e) {} }
+      if (!Push.active() && 'Notification' in window && Notification.permission === 'granted' && document.hidden) { try { new Notification('تنبيه من ' + a.user_name, { body: a.text, icon: 'icon-192.png' }); } catch (e) {} }
     }
     function pollAnn() {
       const last = rd(ANN, null);
@@ -214,6 +256,28 @@
   }
 
   const side = document.querySelector('[data-portal-sidebar]');
+  if (side && isStaff && (Push.supported || Push.needsInstall())) {
+    // زر تفعيل إشعارات الجهاز — يختفي أول ما تشتغل
+    const nb = document.createElement('button');
+    nb.type = 'button'; nb.className = 'push-enable';
+    nb.style.cssText = 'display:none;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-bottom:8px;border-radius:10px;border:1px solid #3A4A1C;background:#171C12;color:#B8F34A;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer';
+    nb.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 003.4 0"></path></svg><span>فعّل إشعارات الجهاز</span>';
+    side.appendChild(nb);
+    window.PortalPush.button = nb;
+  }
+  function pushUi() {
+    document.querySelectorAll('.push-enable, #chat-notify').forEach(function (b) {
+      const denied = Push.supported && Notification.permission === 'denied';
+      b.style.display = (Push.active() || denied || (!Push.supported && !Push.needsInstall())) ? 'none' : (b.id === 'chat-notify' ? '' : 'flex');
+    });
+  }
+  window.addEventListener('push-state', pushUi);
+  setTimeout(pushUi, 0); setTimeout(pushUi, 2500);
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.push-enable, #chat-notify')) return;
+    if (Push.needsInstall()) { alert('على الآيفون: افتح الموقع من Safari، اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية». افتح البوابة من الأيقونة الجديدة واضغط «فعّل إشعارات الجهاز».'); return; }
+    Push.enable().then(function (on) { pushUi(); if (!on && Notification.permission === 'denied') alert('الإشعارات مقفلة لهذا الموقع. فعّلها من إعدادات المتصفح ثم ارجع اضغط الزر.'); });
+  });
   if (side) {
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:8px';
@@ -230,6 +294,7 @@
     top.appendChild(b);
   }
   document.addEventListener('click', function (e) {
-    if (e.target.closest('#logout-btn, #logout-btn-m')) Auth.logout('login.html');
+    if (!e.target.closest('#logout-btn, #logout-btn-m')) return;
+    Promise.race([Push.off(), new Promise(function (r) { setTimeout(r, 1500); })]).then(function () { Auth.logout('login.html'); });
   });
 })();

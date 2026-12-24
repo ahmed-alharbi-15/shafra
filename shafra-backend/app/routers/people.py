@@ -1,3 +1,5 @@
+import json
+import logging
 import secrets
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
@@ -6,12 +8,14 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..config import get_settings, send_mail
-from ..models import STAFF, ActivityLog, Announcement, ChatMessage, Invite, User
-from ..schemas import ActiveIn, ActivityOut, AnnouncementIn, AnnouncementOut, ChatIn, ChatOut, ChatSummaryRow, InviteIn, InviteOut, MeetingsIn, NoteIn, PersonOut, RoleIn, UserOut
+from ..database import SessionLocal
+from ..models import STAFF, ActivityLog, Announcement, AppMeta, ChatMessage, Invite, PushSubscription, User
+from ..schemas import ActiveIn, ActivityOut, AnnouncementIn, AnnouncementOut, ChatIn, ChatOut, ChatSummaryRow, InviteIn, PushEndpointIn, PushSubIn, InviteOut, MeetingsIn, NoteIn, PersonOut, RoleIn, UserOut
 from ..security import can, require, require_staff
 from ..serializers import log_activity, person_out, user_out
 
 router = APIRouter(tags=["People & Roles"])
+log = logging.getLogger("shafra.push")
 
 
 @router.get("/api/people", response_model=list[PersonOut])
@@ -185,8 +189,104 @@ def chat_messages(channel: str, after: int = 0, viewer: User = Depends(require_s
     return list(reversed(db.scalars(q.order_by(ChatMessage.id.desc()).limit(60)).all()))
 
 
+# ---------- إشعارات الجهاز (Web Push) ----------
+def _vapid_keys(db: Session) -> tuple[str, str]:
+    """مفاتيح VAPID: تنولد مرة وحدة أول تشغيل وتنحفظ في app_meta — ما تحتاج متغيرات بيئة"""
+    from py_vapid import Vapid, b64urlencode
+    from cryptography.hazmat.primitives import serialization
+
+    priv, pub = db.get(AppMeta, "vapid_private"), db.get(AppMeta, "vapid_public")
+    if priv and pub:
+        return priv.value, pub.value
+    v = Vapid()
+    v.generate_keys()
+    raw_priv = b64urlencode(v.private_key.private_numbers().private_value.to_bytes(32, "big"))
+    raw_pub = b64urlencode(v.public_key.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+    db.merge(AppMeta(key="vapid_private", value=raw_priv))
+    db.merge(AppMeta(key="vapid_public", value=raw_pub))
+    db.commit()
+    return raw_priv, raw_pub
+
+
+def _recipients(channel: str, sender_id: int, db: Session) -> list[int]:
+    """مين يوصله إشعار رسالة في هذي القناة (غير المرسل)"""
+    if channel.startswith("dm:"):
+        try:
+            ids = [int(x) for x in channel[3:].split("-")]
+        except ValueError:
+            return []
+        return [i for i in ids if i != sender_id]
+    users = db.scalars(select(User).where(User.role.in_(STAFF), User.is_active.is_(True), User.id != sender_id)).all()
+    if channel == "admins":
+        users = [u for u in users if can("viewAccounts", u)]
+    return [u.id for u in users]
+
+
+def send_push(user_ids: list[int], payload: dict) -> None:
+    """يرسل الإشعار لكل أجهزة هالأشخاص. يشتغل بالخلفية بعد الرد، والجهاز اللي انتهى اشتراكه ينمسح"""
+    if not user_ids:
+        return
+    try:
+        from pywebpush import WebPushException, webpush
+        from py_vapid import Vapid
+    except ImportError:
+        log.warning("pywebpush مو مثبت — ما انرسلت إشعارات")
+        return
+    with SessionLocal() as db:
+        subs = db.scalars(select(PushSubscription).where(PushSubscription.user_id.in_(user_ids))).all()
+        if not subs:
+            return
+        priv, _ = _vapid_keys(db)
+        vapid = Vapid.from_raw(priv.encode())
+        st = get_settings()
+        subject = "mailto:" + (st.NOTIFY_EMAIL or st.SMTP_FROM or "team@shafra.app")
+        body = json.dumps(payload, ensure_ascii=False)
+        dead = []
+        for s in subs:
+            try:
+                webpush({"endpoint": s.endpoint, "keys": {"p256dh": s.p256dh, "auth": s.auth}}, data=body,
+                        vapid_private_key=vapid, vapid_claims={"sub": subject}, ttl=86400, timeout=10)
+            except WebPushException as e:
+                code = getattr(e.response, "status_code", None)
+                if code in (404, 410):
+                    dead.append(s)
+                else:
+                    log.warning("push فشل (%s): %s", code, e)
+            except Exception as e:  # noqa: BLE001 — إشعار فاشل ما يوقف الشات
+                log.warning("push فشل: %s", e)
+        for s in dead:
+            db.delete(s)
+        db.commit()
+
+
+@router.get("/api/push/key")
+def push_key(_: User = Depends(require_staff), db: Session = Depends(get_db)):
+    return {"key": _vapid_keys(db)[1]}
+
+
+@router.post("/api/push/subscribe", status_code=204)
+def push_subscribe(data: PushSubIn, viewer: User = Depends(require_staff), db: Session = Depends(get_db)):
+    if not data.endpoint.startswith("https://"):
+        raise HTTPException(status_code=400, detail="رابط الإشعارات غير صالح.")
+    row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == data.endpoint))
+    if row is None:
+        row = PushSubscription(endpoint=data.endpoint, user_id=viewer.id, p256dh=data.keys.p256dh, auth=data.keys.auth)
+        db.add(row)
+    else:  # نفس الجهاز دخل بحساب ثاني، أو تجددت المفاتيح
+        row.user_id, row.p256dh, row.auth = viewer.id, data.keys.p256dh, data.keys.auth
+    db.commit()
+
+
+@router.post("/api/push/unsubscribe", status_code=204)
+def push_unsubscribe(data: PushEndpointIn, viewer: User = Depends(require_staff), db: Session = Depends(get_db)):
+    row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == data.endpoint, PushSubscription.user_id == viewer.id))
+    if row is not None:
+        db.delete(row)
+        db.commit()
+
+
 @router.post("/api/chat/{channel}/messages", response_model=ChatOut, status_code=201)
-def chat_send(channel: str, data: ChatIn, viewer: User = Depends(require_staff), db: Session = Depends(get_db)):
+def chat_send(channel: str, data: ChatIn, background: BackgroundTasks, viewer: User = Depends(require_staff), db: Session = Depends(get_db)):
     if not _channel_ok(channel, viewer, db):
         raise HTTPException(status_code=403, detail="ما عندك صلاحية لهذي القناة.")
     text = data.text.strip()
@@ -196,6 +296,10 @@ def chat_send(channel: str, data: ChatIn, viewer: User = Depends(require_staff),
     db.add(msg)
     db.commit()
     db.refresh(msg)
+    where = "الشات العام" if channel == "general" else "شات الإدارة" if channel == "admins" else "رسالة خاصة"
+    background.add_task(send_push, _recipients(channel, viewer.id, db), {
+        "title": f"{where} · {viewer.name}", "body": text[:180], "tag": f"chat-{channel}",
+        "url": "team.html?ch=" + channel + "#chat"})
     return msg
 
 
@@ -212,12 +316,14 @@ def chat_delete(msg_id: int, viewer: User = Depends(require_staff), db: Session 
 
 # ---------- تنبيه الـ Owner للجميع ----------
 @router.post("/api/announcements", response_model=AnnouncementOut, status_code=201)
-def announce(data: AnnouncementIn, viewer: User = Depends(require("manageRoles")), db: Session = Depends(get_db)):
+def announce(data: AnnouncementIn, background: BackgroundTasks, viewer: User = Depends(require("manageRoles")), db: Session = Depends(get_db)):
     ann = Announcement(user_name=viewer.name, text=data.text.strip())
     db.add(ann)
     log_activity(db, viewer, "تنبيه للفريق", ann.text[:80])
     db.commit()
     db.refresh(ann)
+    background.add_task(send_push, _recipients("general", viewer.id, db), {
+        "title": f"تنبيه من {viewer.name}", "body": ann.text[:180], "tag": f"ann-{ann.id}", "url": "team.html"})
     return ann
 
 

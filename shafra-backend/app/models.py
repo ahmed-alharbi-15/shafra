@@ -130,7 +130,7 @@ class Income(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
-    cat: Mapped[str] = mapped_column(String(20))  # site | app | dash | student
+    cat: Mapped[str] = mapped_column(String(20))  # site | app | dash
     amount: Mapped[float] = mapped_column(Float)
     month: Mapped[str] = mapped_column(String(7), index=True)  # 2026-11
     client: Mapped[str] = mapped_column(String(200), default="")
@@ -227,6 +227,19 @@ class ChatMessage(Base):
     role: Mapped[str] = mapped_column(String(20), default="")
     text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class PushSubscription(Base):
+    """جهاز مفعّل فيه إشعارات الشات (Web Push) — يوصله الإشعار حتى لو الموقع مقفل"""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(Text)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Announcement(Base):

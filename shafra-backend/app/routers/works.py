@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/works", tags=["Works"])
 
 
 def _counts(works: list[Work]) -> dict[str, int]:
-    counts = {"all": len(works), "site": 0, "app": 0, "dash": 0, "student": 0}
+    counts = {"all": len(works), "site": 0, "app": 0, "dash": 0}
     for w in works:
         for c in w.cats or []:
             if c in counts:
