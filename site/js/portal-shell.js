@@ -120,7 +120,11 @@
         const p = await Notification.requestPermission();
         window.dispatchEvent(new CustomEvent('push-state'));
         if (p !== 'granted') return false;
-        try { return await sync(); } catch (e) { return false; }
+        try { return await sync(); } catch (e) {
+          // Brave يقفل خدمة إشعارات قوقل افتراضيًا، فالاشتراك يفشل
+          if (navigator.brave) alert('متصفح Brave قافل خدمة الإشعارات. افتح brave://settings/privacy وشغّل «Use Google services for push messaging»، وبعدها أعد تشغيل Brave واضغط «فعّل إشعارات الجهاز» مرة ثانية.');
+          return false;
+        }
       },
       async off() { // عند تسجيل الخروج: الجهاز ما يوصله إشعارات الحساب
         try { const r = await ready(); const sub = r && await r.pushManager.getSubscription(); if (sub) { await Auth.request('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); } } catch (e) {}
