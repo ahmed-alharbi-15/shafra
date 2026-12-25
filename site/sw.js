@@ -8,8 +8,8 @@ self.addEventListener('push', function (e) {
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
   const url = new URL(d.url || 'team.html#chat', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
-    // لو البوابة قدامه الحين، التنبيه داخل الصفحة يكفي
-    if (list.some(function (c) { return c.visibilityState === 'visible' && c.focused; })) return;
+    // ما نعيد الإشعار بس لو هو فاتح الشات نفسه قدامه الحين؛ غير كذا يطلع دايم (حتى لو الموقع مفتوح على صفحة ثانية)
+    if (String(d.tag || '').indexOf('chat-') === 0 && list.some(function (c) { return c.visibilityState === 'visible' && c.focused && /#chat$/.test(c.url); })) return;
     return self.registration.showNotification(d.title || 'شفرة', {
       body: d.body || 'رسالة جديدة',
       icon: 'icon-192.png',

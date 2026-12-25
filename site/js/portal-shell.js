@@ -268,8 +268,14 @@
     nb.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 003.4 0"></path></svg><span>فعّل إشعارات الجهاز</span>';
     side.appendChild(nb);
     window.PortalPush.button = nb;
+    const tb = document.createElement('button'); // تجربة: يوصل الإشعار بعد 10 ثواني
+    tb.type = 'button'; tb.className = 'push-test';
+    tb.style.cssText = 'display:none;width:100%;min-height:44px;margin-bottom:8px;border-radius:10px;border:1px dashed #333943;background:transparent;color:#9AA1AC;font-family:inherit;font-size:13px;cursor:pointer';
+    tb.textContent = 'جرّب إشعار الجهاز';
+    side.appendChild(tb);
   }
   function pushUi() {
+    document.querySelectorAll('.push-test').forEach(function (b) { b.style.display = Push.active() ? 'block' : 'none'; });
     document.querySelectorAll('.push-enable, #chat-notify').forEach(function (b) {
       const denied = Push.supported && Notification.permission === 'denied';
       b.style.display = (Push.active() || denied || (!Push.supported && !Push.needsInstall())) ? 'none' : (b.id === 'chat-notify' ? '' : 'flex');
@@ -278,6 +284,16 @@
   window.addEventListener('push-state', pushUi);
   setTimeout(pushUi, 0); setTimeout(pushUi, 2500);
   document.addEventListener('click', function (e) {
+    const t = e.target.closest('.push-test');
+    if (t) {
+      t.disabled = true;
+      Auth.request('/api/push/test', { method: 'POST' }).then(function () {
+        t.textContent = 'قفّل الموقع الحين… يوصلك إشعار بعد 10 ثواني';
+      }).catch(function () { t.textContent = 'ما قدرنا نرسل التجربة'; }).finally(function () {
+        setTimeout(function () { t.disabled = false; t.textContent = 'جرّب إشعار الجهاز'; }, 15000);
+      });
+      return;
+    }
     if (!e.target.closest('.push-enable, #chat-notify')) return;
     if (Push.needsInstall()) { alert('على الآيفون: افتح الموقع من Safari، اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية». افتح البوابة من الأيقونة الجديدة واضغط «فعّل إشعارات الجهاز».'); return; }
     Push.enable().then(function (on) { pushUi(); if (!on && Notification.permission === 'denied') alert('الإشعارات مقفلة لهذا الموقع. فعّلها من إعدادات المتصفح ثم ارجع اضغط الزر.'); });

@@ -277,6 +277,21 @@ def push_subscribe(data: PushSubIn, viewer: User = Depends(require_staff), db: S
     db.commit()
 
 
+@router.post("/api/push/test", status_code=202)
+def push_test(background: BackgroundTasks, viewer: User = Depends(require_staff), db: Session = Depends(get_db)):
+    """إشعار تجربة لأجهزتي بعد 10 ثواني — عشان أقفل الموقع وأتأكد إنه يوصل"""
+    n = db.scalar(select(func.count()).select_from(PushSubscription).where(PushSubscription.user_id == viewer.id)) or 0
+    if not n:
+        raise HTTPException(status_code=404, detail="ما فيه جهاز مفعّل فيه الإشعارات لحسابك.")
+
+    def later():
+        import time
+        time.sleep(10)
+        send_push([viewer.id], {"title": "شفرة · تجربة", "body": "الإشعارات شغالة على هذا الجهاز ✓", "tag": "push-test", "url": "team.html#chat"})
+    background.add_task(later)
+    return {"devices": n}
+
+
 @router.post("/api/push/unsubscribe", status_code=204)
 def push_unsubscribe(data: PushEndpointIn, viewer: User = Depends(require_staff), db: Session = Depends(get_db)):
     row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == data.endpoint, PushSubscription.user_id == viewer.id))
