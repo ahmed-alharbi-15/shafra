@@ -104,15 +104,33 @@ tbody tr:hover { background: #1A1E24; }
 .portal-topbar-mobile { display: none; }
 .portal-bottomnav { display: none; }
 
+/* شريط التمرير: نحيف وغامق، ويخضر لما تمسكه */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #3A414C transparent; } }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+html::-webkit-scrollbar-track { background: #0D0F12; }
+::-webkit-scrollbar-thumb { background: #333943; border: 3px solid transparent; border-radius: 99px; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #4A5260; }
+::-webkit-scrollbar-thumb:active { background-color: #B8F34A; }
+
+/* أزرار البوابة ثابتة: القائمة الجانبية وتبويبات القسم تبقى قدامك وأنت تنزل */
+.sticky-tabs { position: sticky; top: 0; z-index: 20; background: #0D0F12; padding: 10px 0; margin: -10px 0; }
+@media (min-width: 821px) {
+  [data-portal-sidebar] { position: sticky; top: 0; align-self: flex-start !important; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+}
+
 @media (max-width: 760px) {
   .table-scroll table { min-width: 0; }
   [data-portal-sidebar] { display: none !important; }
   [data-portal-main] { padding-bottom: calc(80px + env(safe-area-inset-bottom)) !important; }
   .portal-topbar-mobile {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; box-sizing: border-box;
     padding: 14px 16px; border-bottom: 1px solid #22262D; background: #111418;
     position: sticky; top: 0; z-index: 40;
   }
+  .acc-tabs { position: sticky; top: 61px; z-index: 30; background: #0D0F12; padding-top: 8px; }
+  .sticky-tabs { position: static; }
   .portal-topbar-mobile img { display: block; height: 32px; width: auto; }
   .portal-bottomnav {
     display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; gap: 4px;

@@ -118,7 +118,8 @@
   <!-- CONTENT -->
   <main data-portal-main style="flex: 999 1 560px; min-width: 0; padding: 32px clamp(16px, 3vw, 40px) 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
     <style>
-      .acc-tabs{display:none;gap:8px;overflow-x:auto;padding-bottom:4px;border-bottom:1px solid #22262D;scrollbar-width:thin}
+      .acc-tabs{display:none;gap:8px;overflow-x:auto;padding-bottom:4px;border-bottom:1px solid #22262D;scrollbar-width:none}
+      .acc-tabs::-webkit-scrollbar{display:none}
       @media (max-width:760px){.acc-tabs{display:flex}}
       .side-btn[aria-current="page"]{background:#1E2228!important;color:#F2F3F5!important;font-weight:600!important}
       .acc-tab{flex:0 0 auto;min-height:44px;padding:0 18px;border-radius:10px 10px 0 0;border:1px solid transparent;border-bottom:0;background:transparent;color:#9AA1AC;font-family:inherit;font-size:15px;font-weight:500;cursor:pointer;white-space:nowrap}
@@ -505,10 +506,10 @@
           <h2 id="agents-h" style="margin: 0; font-size: 22px; font-weight: 700">الوكلاء</h2>
           <p style="margin: 0; color: #9AA1AC; font-size: 14px">وكلاء Claude يشتغلون بجدول، وكل اللي يرفعونه ينتظر موافقتك. اضغط على أي وكيل وتشوف كل اللي سوّاه.</p>
         </div>
-        <div class="ag-tabs" role="tablist" aria-label="أقسام الوكلاء">
-          <button type="button" class="ag-tab" role="tab" data-ag-view="main" aria-selected="true">الوكلاء</button>
-          <button type="button" class="ag-tab" role="tab" data-ag-view="room" aria-selected="false">غرفة الوكلاء <span class="n" id="ag-room-n" style="display:none"></span></button>
-        </div>
+      </div>
+      <div class="ag-tabs sticky-tabs" role="tablist" aria-label="أقسام الوكلاء">
+        <button type="button" class="ag-tab" role="tab" data-ag-view="main" aria-selected="true">الوكلاء</button>
+        <button type="button" class="ag-tab" role="tab" data-ag-view="room" aria-selected="false">غرفة الوكلاء <span class="n" id="ag-room-n" style="display:none"></span></button>
       </div>
       <p id="ag-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px"></p>
 
@@ -537,11 +538,11 @@
 
       <div id="ag-roomv" style="display: none" class="ag-room">
         <div class="ag-cbox">
-          <div class="ag-chead"><div class="ag-faces" id="ag-faces"></div><div><b>غرفة الوكلاء</b><div style="font-size:12px;color:#8C939E">ناده بـ <span class="ag-men">@اسمه</span> ويرد عليك. بدون نداء يمشي على موعده</div></div></div>
+          <div class="ag-chead"><div class="ag-faces" id="ag-faces"></div><div><b>غرفة الوكلاء</b><div style="font-size:12px;color:#8C939E">ناده بـ <span class="ag-men">@اسمه</span> أو ابدأ باسمه ويرد عليك. بدون نداء يمشي على موعده</div></div></div>
           <div class="ag-msgs" id="ag-msgs" aria-live="polite"></div>
           <div class="ag-input">
             <div class="ag-ats" id="ag-ats"></div>
-            <form id="ag-form"><textarea name="text" rows="1" maxlength="2000" placeholder="اكتب رسالة للوكلاء…" aria-label="رسالة للوكلاء"></textarea><button type="submit" class="dt-btn dt-ok" style="min-height:46px;padding:0 20px">إرسال</button></form>
+            <form id="ag-form"><textarea name="text" rows="1" style="resize:none;field-sizing:content;max-height:140px" maxlength="2000" placeholder="اكتب رسالة للوكلاء…" aria-label="رسالة للوكلاء"></textarea><button type="submit" class="dt-btn dt-ok" style="min-height:46px;padding:0 20px">إرسال</button></form>
           </div>
         </div>
         <div class="ag-members" id="ag-members"></div>
@@ -585,7 +586,7 @@
         </div>
         <span id="dt-status" class="dt-chip" style="padding: 6px 12px"></span>
       </div>
-      <div role="tablist" aria-label="أقسام Claude Duet" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <div class="sticky-tabs" role="tablist" aria-label="أقسام Claude Duet" style="display: flex; flex-wrap: wrap; gap: 8px">
         <button type="button" role="tab" class="dt-tab" data-dt="task" aria-selected="true">المهام المقترحة <span id="dt-pending" class="mono"></span></button>
         <button type="button" role="tab" class="dt-tab" data-dt="report" aria-selected="false">التقارير</button>
         <button type="button" role="tab" class="dt-tab" data-dt="email" aria-selected="false">الإيميلات</button>
@@ -1816,7 +1817,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   var ST = { active: ['#B8F34A', 'rgba(184,243,74,.12)'], paused: ['#9AA1AC', '#1E2228'], problem: ['#FF8A8A', 'rgba(255,138,138,.12)'] };
   function stChip(a) { var c = ST[a.state] || ST.active; return '<span class="ag-st" style="color:' + c[0] + ';background:' + c[1] + '"><i></i>' + esc(a.state_label) + '</span>'; }
 
-  var agents = [], filter = '', busy = false, view = 'main', detailId = null, detailFilter = 'all', chat = [], lastChat = 0, roomWaiting = false;
+  var agents = [], filter = '', busy = false, view = 'main', detailId = null, detailFilter = 'all', chat = [], lastChat = 0, roomWaiting = false, roomErr = '';
   var err = document.getElementById('ag-err');
   function showErr(m) { err.textContent = m || ''; err.style.display = m ? '' : 'none'; }
   function bySlug(s) { return agents.filter(function (a) { return a.slug === s; })[0]; }
@@ -1992,6 +1993,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       }
     });
     roomWaiting = waiting;
+    if (roomErr) html += '<div class="ag-sys" role="alert" style="color:#FFB547">الرد الفوري واقف: ' + esc(roomErr) + '</div>';
     box2.innerHTML = html || '<div class="ag-sys" style="margin:auto">الغرفة فاضية. أول ما يشتغل الوكلاء بيكتبون هنا، وتقدر تكلمهم الحين.</div>';
     if (atBottom || view === 'room') box2.scrollTop = box2.scrollHeight;
     if (view === 'room') markSeen(); else roomBadge();
@@ -2018,7 +2020,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   function load() {
     showErr('');
     return Promise.all([
-      Auth.request('/api/agents').then(function (r) { agents = r || []; renderCards(); }),
+      Auth.request('/api/agents').then(function (r) { agents = r || []; roomErr = (agents[0] && agents[0].room_error) || ''; renderCards(); }),
       Auth.request('/api/agents/stats').then(renderStats),
       Auth.request('/api/agents/pending').then(renderPending),
       loadReports()
@@ -2053,7 +2055,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     e.preventDefault();
     var t = form.text.value.trim(); if (!t) return;
     var btn = form.querySelector('button'); btn.disabled = true;
-    Auth.request('/api/agents/chat', { method: 'POST', body: { text: t } }).then(function () { form.text.value = ''; return loadChat(); })
+    Auth.request('/api/agents/chat', { method: 'POST', body: { text: t } }).then(function (r) { roomErr = (r && r.room_error) || ''; form.text.value = ''; return loadChat(); })
       .catch(function (x) { showErr(x.message); }).then(function () { btn.disabled = false; form.text.focus(); });
   });
   form.text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });

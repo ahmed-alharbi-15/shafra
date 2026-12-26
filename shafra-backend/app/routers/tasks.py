@@ -736,7 +736,7 @@ def _agent_out(a: Agent) -> dict:
     st, label = _agent_state(a)
     nxt = _next_run(a)
     return {"id": a.id, "slug": a.slug, "name": a.name, "job": a.job, "schedule": a.schedule, "paused": a.paused,
-            "title": a.title or "", "quote": a.quote or "", "traits": a.traits or [], "color": a.color or "#B8F34A", "live": _room_live(),
+            "title": a.title or "", "quote": a.quote or "", "traits": a.traits or [], "color": a.color or "#B8F34A", "live": _room_live(), "room_error": _room_error(),
             "state": st, "state_label": label, "last_run_at": a.last_run_at, "next_run_at": nxt,
             "last_status": a.last_status, "last_result": a.last_result, "last_report_id": a.last_report_id, "runs": a.runs}
 
@@ -835,14 +835,33 @@ def agents_lead_reject(lead_id: int, user: User = Depends(require("useDuet")), d
     db.commit()
 
 
+_ROOM_LAST = {"err": ""}  # آخر خطأ في نداء الغرفة، يطلع للأونر في الغرفة
+
+
+def _room_token() -> str:
+    """ياخذ التوكن نفسه حتى لو انلصق معه Bearer أو علامات تنصيص أو سطر جديد"""
+    raw = get_settings().ROOM_FIRE_TOKEN.strip()
+    m = re.search(r"sk-ant-[A-Za-z0-9_\-]+", raw)
+    return m.group(0) if m else raw
+
+
 def _room_live() -> bool:
+    return get_settings().ROOM_FIRE_URL.strip().startswith("https://api.anthropic.com/") and bool(_room_token())
+
+
+def _room_error() -> str:
     st = get_settings()
-    return st.ROOM_FIRE_URL.strip().startswith("https://api.anthropic.com/") and bool(st.ROOM_FIRE_TOKEN.strip())
+    if not st.ROOM_FIRE_URL.strip().startswith("https://api.anthropic.com/"):
+        return "ROOM_FIRE_URL ناقص أو غلط في Render"
+    if not _room_token():
+        return "ROOM_FIRE_TOKEN ناقص في Render"
+    return _ROOM_LAST["err"]
 
 
 def _fire_room(slugs: list[str]) -> bool:
     """نداء من الغرفة: يشغّل «مجيب الغرفة» الحين فيرد باسم الوكلاء المنادين. False = يردون في موعدهم"""
     import logging
+    import urllib.error
     import urllib.request
 
     if not slugs or not _room_live():
@@ -850,22 +869,29 @@ def _fire_room(slugs: list[str]) -> bool:
     st = get_settings()
     req = urllib.request.Request(
         st.ROOM_FIRE_URL.strip(), method="POST", data=json.dumps({"text": "room-mention: " + ",".join(slugs)}).encode(),
-        headers={"Authorization": f"Bearer {st.ROOM_FIRE_TOKEN.strip()}", "anthropic-version": "2023-06-01",
+        headers={"Authorization": f"Bearer {_room_token()}", "anthropic-version": "2023-06-01",
                  "anthropic-beta": "experimental-cc-routine-2026-04-01", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=12) as r:
+            _ROOM_LAST["err"] = "" if r.status == 200 else f"Claude رجّع خطأ {r.status}"
             return r.status == 200
     except Exception as e:  # noqa: BLE001 — لو فشل النداء يرد في موعده
+        code = e.code if isinstance(e, urllib.error.HTTPError) else 0
+        _ROOM_LAST["err"] = {401: "ROOM_FIRE_TOKEN غلط أو قديم. سوِّ توكن جديد وحطه في Render",
+                             403: "التوكن ما له صلاحية على «مجيب الغرفه»", 404: "ROOM_FIRE_URL غلط، المهمة مو موجودة",
+                             429: "وصلت حد النداءات، جرب بعد شوي"}.get(code, f"ما قدرت أوصل Claude{f' ({code})' if code else ''}")
         logging.getLogger("shafra.agents").warning("نداء الغرفة فشل: %s", e)
         return False
 
 
-def _mentions(db: Session, text: str) -> list[str]:
-    """@اسم في الرسالة → slugs الوكلاء"""
+def _mentions(db: Session, text: str, by_owner: bool = False) -> list[str]:
+    """@اسم في الرسالة → slugs الوكلاء. الأونر يكفيه يبدأ بالاسم بدون @ (حارس شيّك… / يا سامع)"""
     out = []
     t = _norm(text)
+    words = re.findall(r"[^\s،,.:!؟?]+", t)
+    first = (words[1] if words and words[0] == "يا" and len(words) > 1 else words[0]) if words and by_owner else ""
     for a in db.scalars(select(Agent)).all():
-        if "@" + _norm(a.name) in t or "@" + a.slug in t:
+        if "@" + _norm(a.name) in t or "@" + a.slug in t or first == _norm(a.name):
             out.append(a.slug)
     return out
 
@@ -892,7 +918,7 @@ def agents_chat_send(data: dict = Body(...), user: User = Depends(require("useDu
     text = str(data.get("text") or "").strip()[:2000]
     if not text:
         raise HTTPException(status_code=400, detail="الرسالة فاضية.")
-    m = AgentMessage(user_id=user.id, name=user.name, text=text, mentions=_mentions(db, text))
+    m = AgentMessage(user_id=user.id, name=user.name, text=text, mentions=_mentions(db, text, True))
     db.add(m)
     db.commit()
     # نداء الأونر بس يشغّل الوكيل فورًا. ذكر وكيل لوكيل ينتظر موعده، عشان ما يصير دوران
@@ -901,7 +927,7 @@ def agents_chat_send(data: dict = Body(...), user: User = Depends(require("useDu
     if _fire_room(fired):
         m.fired = fired
         db.commit()
-    return _msg_out(m, {})
+    return {**_msg_out(m, {}), "room_error": _room_error()}
 
 
 @agents_router.delete("/chat/{msg_id}", status_code=204)
