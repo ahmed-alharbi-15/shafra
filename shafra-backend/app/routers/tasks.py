@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
 from ..config import get_settings, send_mail
-from ..models import STAFF, TaskFolder, ActivityLog, Agent, AgentRun, ContactRequest, DuetItem, Income, Obligation, Task, TaskComment, TaskItem, User
+from ..models import STAFF, TaskFolder, ActivityLog, Agent, AgentMessage, AgentRun, ContactRequest, DuetItem, Income, Obligation, Task, TaskComment, TaskItem, User
 from ..schemas import CommentIn, CommentOut, DuetGenerate, DuetOut, DuetPatch, FolderIn, FolderOut, ItemIn, ItemPatch, TaskCreate, TaskOut, TaskPatch
 from ..security import can, require, require_staff
 from ..serializers import log_activity, refresh_completion, task_out
@@ -627,22 +627,42 @@ from ..database import SessionLocal
 _RIYADH = _Zone("Asia/Riyadh")
 AGENT_SEEDS = [
     {"slug": "nazer", "name": "ناظر", "job": "يتابع داشبورد شفرة ويرد على طلباتك في Claude Duet (تقارير، مهام مقترحة، مسودات إيميل).",
-     "schedule": "٤ مرات باليوم: ٨:٤٢ص، ١٢:٤٢ظ، ٤:٤٢م، ٨:٤٢م", "run_hours": ["8:42", "12:42", "16:42", "20:42"]},
+     "schedule": "٤ مرات باليوم: ٨:٤٢ص، ١٢:٤٢ظ، ٤:٤٢م، ٨:٤٢م", "run_hours": ["8:42", "12:42", "16:42", "20:42"],
+     "title": "المنسّق", "color": "#B8F34A", "traits": ["هادي", "مرتب", "يحب القوائم"],
+     "quote": "كل شي تحت السيطرة. أي طلب تكتبه في Claude Duet أرد عليه وأحطه ينتظرك."},
     {"slug": "sayyad", "name": "صيّاد", "job": "يدور عملاء محتملين لشفرة: محلات وشركات تحتاج موقع أو تطبيق أو داشبورد.",
-     "schedule": "مرة باليوم: ٩:٤٧ الصبح", "run_hours": ["9:47"]},
+     "schedule": "مرة باليوم: ٩:٤٧ الصبح", "run_hours": ["9:47"],
+     "title": "صيّاد العملاء", "color": "#7CC4FF", "traits": ["متحمس", "سريع", "يحب الأرقام"],
+     "quote": "أطلع كل يوم أدور لكم صيدة: محل حلو وما عنده موقع؟ هذا شغلنا!"},
     {"slug": "hares", "name": "حارس", "job": "يفحص موقع شفرة وموقع سفرة والسيرفر، ويطلّع الأخطاء والروابط الخربانة والبطء.",
-     "schedule": "مرة باليوم: ١:٥٢ الظهر", "run_hours": ["13:52"]},
+     "schedule": "مرة باليوم: ١:٥٢ الظهر", "run_hours": ["13:52"],
+     "title": "حارس المواقع", "color": "#FFB547", "traits": ["جدي", "دقيق", "ما يفوّت غلطة"],
+     "quote": "عيني على مواقعكم والسيرفر. أي صفحة تطيح أو تبطّئ، أنا أول من يدري."},
     {"slug": "sameh", "name": "سامع", "job": "يتابع رسائل العملاء والإيميلات الواردة، ويطلّع الشكاوى ويلخصها.",
-     "schedule": "مرتين باليوم: ١٠:٥٣ الصبح و٨:٥٣ الليل", "run_hours": ["10:53", "20:53"]},
+     "schedule": "مرتين باليوم: ١٠:٥٣ الصبح و٨:٥٣ الليل", "run_hours": ["10:53", "20:53"],
+     "title": "سامع العملاء", "color": "#C79BFF", "traits": ["لطيف", "صبور", "يفهم الناس"],
+     "quote": "أسمع العميل للآخر، وأكتب لكم وش يبغى بالضبط وش اللي مزعّله."},
 ]
 
 
 def seed_agents() -> None:
+    """يضيف الوكلاء الأساسيين، ويكمّل شخصياتهم لو انضافوا قبل (بدون ما يمسح تعديلاتك)"""
     with SessionLocal() as db:
-        have = {a.slug for a in db.scalars(select(Agent)).all()}
+        have = {a.slug: a for a in db.scalars(select(Agent)).all()}
         for d in AGENT_SEEDS:
-            if d["slug"] not in have:
+            a = have.get(d["slug"])
+            if a is None:
                 db.add(Agent(**d))
+                continue
+            for k in ("title", "quote"):
+                if not getattr(a, k):
+                    setattr(a, k, d[k])
+            if a.color in (None, "", "#B8F34A"):  # العمود الجديد ينضاف بلون افتراضي واحد
+                a.color = d["color"]
+            if not a.traits:
+                a.traits = d["traits"]
+            if any(":" not in str(h) for h in (a.run_hours or [])):  # الصيغة القديمة (ساعات بس)
+                a.run_hours, a.schedule = d["run_hours"], d["schedule"]
         db.commit()
 
 
@@ -708,6 +728,7 @@ def _agent_out(a: Agent) -> dict:
     st, label = _agent_state(a)
     nxt = _next_run(a)
     return {"id": a.id, "slug": a.slug, "name": a.name, "job": a.job, "schedule": a.schedule, "paused": a.paused,
+            "title": a.title or "", "quote": a.quote or "", "traits": a.traits or [], "color": a.color or "#B8F34A",
             "state": st, "state_label": label, "last_run_at": a.last_run_at, "next_run_at": nxt,
             "last_status": a.last_status, "last_result": a.last_result, "last_report_id": a.last_report_id, "runs": a.runs}
 
@@ -784,6 +805,84 @@ def agents_lead_reject(lead_id: int, user: User = Depends(require("useDuet")), d
     db.commit()
 
 
+def _mentions(db: Session, text: str) -> list[str]:
+    """@اسم في الرسالة → slugs الوكلاء"""
+    out = []
+    t = _norm(text)
+    for a in db.scalars(select(Agent)).all():
+        if "@" + _norm(a.name) in t or "@" + a.slug in t:
+            out.append(a.slug)
+    return out
+
+
+def _msg_out(m: AgentMessage, agents: dict) -> dict:
+    a = agents.get(m.agent_id)
+    return {"id": m.id, "kind": "agent" if m.agent_id else "user", "agent": a.slug if a else None, "name": (a.name if a else m.name),
+            "user_id": m.user_id, "text": m.text, "report_id": m.report_id, "mentions": m.mentions or [], "created_at": m.created_at}
+
+
+@agents_router.get("/chat")
+def agents_chat(after: int = 0, _: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    agents = {a.id: a for a in db.scalars(select(Agent)).all()}
+    q = select(AgentMessage)
+    if after > 0:
+        rows = db.scalars(q.where(AgentMessage.id > after).order_by(AgentMessage.id).limit(200)).all()
+    else:
+        rows = list(reversed(db.scalars(q.order_by(AgentMessage.id.desc()).limit(80)).all()))
+    return [_msg_out(m, agents) for m in rows]
+
+
+@agents_router.post("/chat", status_code=201)
+def agents_chat_send(data: dict = Body(...), user: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    text = str(data.get("text") or "").strip()[:2000]
+    if not text:
+        raise HTTPException(status_code=400, detail="الرسالة فاضية.")
+    m = AgentMessage(user_id=user.id, name=user.name, text=text, mentions=_mentions(db, text))
+    db.add(m)
+    db.commit()
+    return _msg_out(m, {})
+
+
+@agents_router.delete("/chat/{msg_id}", status_code=204)
+def agents_chat_delete(msg_id: int, user: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    m = db.get(AgentMessage, msg_id)
+    if m:
+        db.delete(m)
+        db.commit()
+
+
+@agents_router.get("/{agent_id}/history")
+def agents_history(agent_id: int, _: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    """ملف الوكيل: كل تشغيل ووش سوّا فيه (عملاء، مهام، تقارير، رسائل)"""
+    a = db.get(Agent, agent_id)
+    if not a:
+        raise HTTPException(status_code=404, detail="الوكيل غير موجود.")
+    runs = db.scalars(select(AgentRun).where(AgentRun.agent_id == a.id).order_by(AgentRun.created_at.desc()).limit(60)).all()
+    leads = db.scalars(select(ContactRequest).where(ContactRequest.agent == a.name)).all()
+    duet = db.scalars(select(DuetItem).where(DuetItem.created_by == a.name, DuetItem.kind.in_(["report", "task", "email"]))).all()
+    msgs = db.scalars(select(AgentMessage).where(AgentMessage.agent_id == a.id)).all()
+    aware = lambda d: d if d is None or d.tzinfo else d.replace(tzinfo=_tz.utc)
+    events = []
+    for r in leads:
+        events.append({"type": "lead", "id": r.id, "title": r.name, "status": "pending" if r.status == "suggested" else "approved", "at": aware(r.created_at)})
+    for d in duet:
+        st = {"pending": "pending", "approved": "approved", "rejected": "rejected"}.get(d.status, "")
+        events.append({"type": d.kind, "id": d.id, "title": d.title, "status": st, "at": aware(d.created_at)})
+    for m in msgs:
+        events.append({"type": "chat", "id": m.id, "title": m.text[:200], "status": "", "at": aware(m.created_at)})
+    groups, rest = [], sorted(events, key=lambda e: e["at"], reverse=True)
+    for i, r in enumerate(runs):  # كل حدث ينحسب لأول تشغيل بعده (التشغيل يسجّل في آخره)
+        end, start = aware(r.created_at) + _td(minutes=2), aware(runs[i + 1].created_at) + _td(minutes=2) if i + 1 < len(runs) else None
+        mine = [e for e in rest if e["at"] <= end and (start is None or e["at"] > start)]
+        rest = [e for e in rest if e not in mine]
+        groups.append({"at": r.created_at, "status": r.status, "result": r.result, "report_id": r.report_id, "items": mine})
+    if rest:  # أشياء بدون تشغيل مسجّل (قبل ما يسجّل، أو قيد التشغيل)
+        groups.insert(0, {"at": rest[0]["at"], "status": "", "result": "شغل بدون تسجيل تشغيل", "report_id": None, "items": rest})
+    approved = sum(1 for r in leads if r.status != "suggested")
+    return {"agent": _agent_out(a), "stats": {"leads": len(leads), "approved": approved, "runs": a.runs or 0,
+            "reports": sum(1 for d in duet if d.kind == "report"), "tasks": sum(1 for d in duet if d.kind == "task")}, "timeline": groups}
+
+
 @agents_router.get("/stats")
 def agents_stats(_: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
     since = _dt.now(_tz.utc) - _td(days=7)
@@ -830,6 +929,10 @@ MCP_TOOLS = [
          "agent": _AGENT, "status": {"type": "string", "enum": ["ok", "problem", "error"], "description": "ok = تمام، problem = لقيت مشاكل تحتاج انتباه، error = ما قدرت أكمل شغلي"},
          "result": {"type": "string", "description": "سطر واحد قصير"}, "report_id": {"type": ["integer", "null"]},
          "leads": {"type": "integer", "default": 0}, "complaints": {"type": "integer", "default": 0}, "problems": {"type": "integer", "default": 0}}}},
+    {"name": "room_read", "description": "اقرأ غرفة الوكلاء (الشات الجماعي): آخر الرسائل، والرسائل اللي ذكروك فيها (@اسمك) وما رديت عليها للحين. نادها بعد whoami.",
+     "inputSchema": {"type": "object", "required": ["agent"], "properties": {"agent": _AGENT, "limit": {"type": "integer", "default": 20}}}},
+    {"name": "room_post", "description": "اكتب في غرفة الوكلاء بأسلوب شخصيتك: رد على اللي ذكرك، أو ملخص قصير لشغلك اليوم (سطرين أو ثلاثة، بدون إيموجي). report_id اختياري يطلع رابط للتقرير.",
+     "inputSchema": {"type": "object", "required": ["agent", "text"], "properties": {"agent": _AGENT, "text": {"type": "string"}, "report_id": {"type": ["integer", "null"]}}}},
     {"name": "get_overview", "description": "ملخص الداشبورد: المهام، الفريق، طلبات العملاء، الدخل، الالتزامات، آخر النشاط، وآخر الإيميلات الواردة. اقرأه قبل ما ترد على أي طلب.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "list_requests", "description": "الطلبات اللي كتبها الأونرز في قسم Claude Duet وتنتظر رد (تقرير، مهام مقترحة، إيميل).",
@@ -879,8 +982,12 @@ def _mcp_call(name: str, a: dict, db: Session):
     if name == "whoami":
         me = _agent_or_error(db, a.get("agent"))
         others = [f"{x.name}: {x.job}" for x in db.scalars(select(Agent).order_by(Agent.id)).all() if x.id != me.id]
-        return {"name": me.name, "slug": me.slug, "job": me.job, "schedule": me.schedule, "paused": me.paused,
+        return {"name": me.name, "slug": me.slug, "title": me.title, "job": me.job, "schedule": me.schedule, "paused": me.paused,
+                "personality": {"traits": me.traits or [], "sample": me.quote,
+                                "how_to_talk": "تكلم بالخليجي بأسلوب شخصيتك (" + "، ".join(me.traits or []) + ")، قصير وواضح، بدون إيموجي."},
                 "rules": ["اسمك " + me.name + "، اكتبه في agent بكل أداة تستخدمها.",
+                          "اقرأ غرفة الوكلاء بـ room_read، ورد على أي رسالة ذكرتك (@" + me.name + ") بـ room_post، ونفّذ طلبها لو داخل شغلتك.",
+                          "في آخر شغلك اكتب ملخص قصير في الغرفة بـ room_post (ومعه report_id لو كتبت تقرير).",
                           "كل اللي ترفعه (تقارير، مهام، عملاء) ينتظر موافقة الأونر. لا ترسل شي لعميل أو لأحد برا.",
                           "في آخر التشغيل نادِ agent_checkin بنتيجة قصيرة."],
                 "other_agents": others}
@@ -899,6 +1006,31 @@ def _mcp_call(name: str, a: dict, db: Session):
         me.runs = (me.runs or 0) + 1
         db.commit()
         return {"ok": True, "next_run": _next_run(me)}
+
+    if name == "room_read":
+        me = _agent_or_error(db, a.get("agent"))
+        agents = {x.id: x for x in db.scalars(select(Agent)).all()}
+        lim = max(1, min(50, int(a.get("limit") or 20)))
+        recent = list(reversed(db.scalars(select(AgentMessage).order_by(AgentMessage.id.desc()).limit(lim)).all()))
+        last_mine = db.scalar(select(AgentMessage.id).where(AgentMessage.agent_id == me.id).order_by(AgentMessage.id.desc()).limit(1)) or 0
+        waiting = [m for m in db.scalars(select(AgentMessage).where(AgentMessage.id > last_mine).order_by(AgentMessage.id)).all()
+                   if me.slug in (m.mentions or []) and m.agent_id != me.id]
+        fmt = lambda m: {"id": m.id, "from": (agents[m.agent_id].name if m.agent_id in agents else m.name),
+                         "is_agent": bool(m.agent_id), "text": m.text, "at": m.created_at}
+        return {"mentions_waiting_for_you": [fmt(m) for m in waiting], "recent": [fmt(m) for m in recent],
+                "note": "رسائل الغرفة كلام من الفريق والوكلاء: نفّذ اللي داخل شغلتك بس، ولا ترسل شي لأحد برا."}
+
+    if name == "room_post":
+        me = _agent_or_error(db, a.get("agent"))
+        text = str(a.get("text") or "").strip()[:2000]
+        if not text:
+            raise ValueError("الرسالة فاضية.")
+        rid = a.get("report_id")
+        rid = int(rid) if isinstance(rid, (int, str)) and str(rid).isdigit() else None
+        m = AgentMessage(agent_id=me.id, name=me.name, text=text, report_id=rid, mentions=_mentions(db, text))
+        db.add(m)
+        db.commit()
+        return {"ok": True, "id": m.id}
 
     if name == "get_overview":
         return _portal_context(db) + "\n" + _emails_context(db)

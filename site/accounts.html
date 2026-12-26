@@ -408,49 +408,121 @@
     </section>
     <section id="agents-admin" aria-labelledby="agents-h" style="display: flex; flex-direction: column; gap: 22px">
       <style>
+        #agents-admin{--agc:#B8F34A}
+        .ag-tabs{display:flex;gap:8px;flex-wrap:wrap}
+        .ag-tab{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #333943;background:transparent;color:#C9CED6;font-family:inherit;font-size:14.5px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+        .ag-tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#0D0F12;font-weight:700}
+        .ag-tab .n{font-size:11px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#FF8A8A;color:#0D0F12;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
         .ag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-        .ag-card{display:flex;flex-direction:column;gap:12px;padding:18px;background:#15181D;border:1px solid #262A31;border-radius:16px}
-        .ag-card[data-state="problem"]{border-color:#5A2E33}
-        .ag-card[data-state="paused"]{opacity:.75}
-        .ag-av{width:44px;height:44px;flex:none;border-radius:12px;background:#171C12;border:1px solid #3A4A1C;color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:19px}
-        .ag-st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:99px}
-        .ag-st i{width:8px;height:8px;border-radius:50%;background:currentColor}
-        .ag-row{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#9AA1AC}
+        .ag-card{display:flex;flex-direction:column;gap:12px;padding:18px;background:#15181D;border:1px solid #262A31;border-radius:18px;cursor:pointer;text-align:right;font-family:inherit;color:inherit;transition:border-color .15s,transform .15s}
+        .ag-card:hover,.ag-card:focus-visible{border-color:var(--agc);transform:translateY(-2px);outline:none}
+        .ag-card[data-state="paused"]{opacity:.7}
+        .ag-av{flex:none;width:64px;height:64px;border-radius:15px;background:color-mix(in srgb,var(--agc) 10%,#0F1215);border:1px solid var(--agc);display:inline-flex;align-items:flex-end;justify-content:center;overflow:hidden;color:var(--agc);font-weight:700;font-size:22px}
+        .ag-av svg{width:88%;height:88%;display:block}
+        .ag-av.txt{align-items:center}
+        .ag-av.sm{width:38px;height:38px;border-radius:10px;font-size:15px}
+        .ag-av.lg{width:104px;height:104px;border-radius:22px;font-size:36px}
+        .ag-name{font-size:19px;font-weight:700}
+        .ag-title{font-size:12.5px;color:var(--agc);font-weight:600}
+        .ag-st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap}
+        .ag-st i{width:7px;height:7px;border-radius:50%;background:currentColor}
+        .ag-quote{margin:0;padding:10px 12px;border-radius:12px;background:#0F1215;color:#D7DBE1;font-size:13.5px;line-height:1.7;border-inline-start:3px solid var(--agc)}
+        .ag-traits{display:flex;flex-wrap:wrap;gap:6px}
+        .ag-row{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:#9AA1AC}
         .ag-row b{color:#E4E7EB;font-weight:500;text-align:left}
-        .ag-res{margin:0;padding:10px 12px;border-radius:10px;background:#0F1215;color:#D7DBE1;font-size:13.5px;line-height:1.7}
+        .ag-hint{font-size:12px;color:#6E7681;text-align:center;margin-top:auto}
         .ag-stat{display:flex;flex-direction:column;gap:6px;padding:16px 18px;background:#15181D;border:1px solid #262A31;border-radius:14px}
         .ag-stat b{font-size:28px;font-weight:600}
         .ag-box{display:flex;flex-direction:column;gap:12px}
         .ag-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:#15181D;border:1px solid #262A31;border-radius:12px}
         .ag-link{background:none;border:0;padding:0;color:#9EC5FF;font-family:inherit;font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+        /* ملف الوكيل */
+        .ag-detail{display:grid;grid-template-columns:330px 1fr;gap:18px;align-items:start}
+        @media (max-width:900px){.ag-detail{grid-template-columns:1fr}}
+        .ag-panel{background:#15181D;border:1px solid #262A31;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
+        .ag-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+        .ag-mini div{padding:10px 6px;border-radius:12px;background:#0F1215;text-align:center}
+        .ag-mini b{display:block;font-size:21px}.ag-mini span{font-size:12px;color:#9AA1AC}
+        .ag-tl{display:flex;flex-direction:column}
+        .ag-ti{display:grid;grid-template-columns:96px 16px 1fr;gap:12px;padding-bottom:16px}
+        @media (max-width:560px){.ag-ti{grid-template-columns:70px 12px 1fr;gap:8px}}
+        .ag-dot{width:12px;height:12px;border-radius:50%;background:var(--agc);margin-top:5px;position:relative}
+        .ag-ti:not(:last-child) .ag-dot::after{content:'';position:absolute;top:14px;left:5px;width:2px;height:calc(100% + 30px);background:#262A31}
+        .ag-when{font-size:12px;color:#8C939E;text-align:left;padding-top:2px;line-height:1.6}
+        .ag-what{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;background:#0F1215;border:1px solid #22262D;min-width:0}
+        .ag-what b{font-size:14.5px}
+        .ag-its{display:flex;flex-wrap:wrap;gap:6px}
+        .ag-it{font-size:12px;padding:3px 10px;border-radius:8px;border:1px solid #333943;color:#D7DBE1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        /* غرفة الوكلاء */
+        .ag-room{display:grid;grid-template-columns:1fr 260px;gap:16px}
+        @media (max-width:900px){.ag-room{grid-template-columns:1fr}.ag-members{display:none}}
+        .ag-cbox{background:#15181D;border:1px solid #262A31;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;min-height:420px}
+        .ag-chead{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #22262D}
+        .ag-faces{display:flex}.ag-faces .ag-av{margin-inline-start:-8px;border-width:2px}
+        .ag-msgs{flex:1;display:flex;flex-direction:column;gap:14px;padding:18px;overflow-y:auto;max-height:max(280px,calc(100vh - 400px))}
+        .ag-msg{display:flex;gap:10px;align-items:flex-start;max-width:82%}
+        .ag-msg .b{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border-radius:14px;background:#1A1E24;font-size:14px;line-height:1.75;min-width:0;overflow-wrap:anywhere}
+        .ag-msg .who{font-size:12.5px;font-weight:700;color:var(--agc)}
+        .ag-msg .meta{font-size:11.5px;color:#6E7681}
+        .ag-msg.me{align-self:flex-end;flex-direction:row-reverse}
+        .ag-msg.me .b{background:#1E2A12;border:1px solid #3A4A1C}
+        .ag-men{color:var(--accent);font-weight:600}
+        .ag-att{display:inline-flex;align-items:center;gap:8px;margin-top:4px;padding:8px 10px;border-radius:10px;background:#0F1215;border:1px solid #2A3A52;font-size:12.5px;color:#9EC5FF;font-family:inherit;cursor:pointer;text-align:right}
+        .ag-sys{align-self:center;font-size:12px;color:#8C939E;padding:4px 12px;border-radius:99px;background:#121519;text-align:center}
+        .ag-input{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-top:1px solid #22262D}
+        .ag-input form{display:flex;gap:8px;align-items:flex-end}
+        .ag-input textarea{flex:1;box-sizing:border-box;height:48px;min-height:48px;max-height:140px;resize:vertical;border-radius:12px;border:1px solid #333943;background:#0F1215;color:#F2F3F5;padding:12px 14px;font-family:inherit;font-size:14.5px;line-height:1.6}
+        .ag-input textarea:focus{outline:none;border-color:var(--accent)}
+        .ag-ats{display:flex;flex-wrap:wrap;gap:6px}
+        .ag-at{min-height:32px;padding:0 10px;border-radius:99px;border:1px solid #333943;background:transparent;color:var(--agc);font-family:inherit;font-size:12.5px;cursor:pointer}
+        .ag-members{display:flex;flex-direction:column;gap:10px}
+        .ag-mem{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#15181D;border:1px solid #262A31}
+        .ag-mem small{display:block;font-size:12px;color:#8C939E}
       </style>
       <div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px">
         <div style="display: flex; flex-direction: column; gap: 4px">
           <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> الفريق الآلي</p>
           <h2 id="agents-h" style="margin: 0; font-size: 22px; font-weight: 700">الوكلاء</h2>
-          <p style="margin: 0; color: #9AA1AC; font-size: 14px">وكلاء Claude يشتغلون بجدول. كل اللي يرفعونه ينتظر موافقتك قبل ما ينزل.</p>
+          <p style="margin: 0; color: #9AA1AC; font-size: 14px">وكلاء Claude يشتغلون بجدول، وكل اللي يرفعونه ينتظر موافقتك. اضغط على أي وكيل وتشوف كل اللي سوّاه.</p>
         </div>
-        <button type="button" class="dt-btn" id="ag-refresh">تحديث</button>
+        <div class="ag-tabs" role="tablist" aria-label="أقسام الوكلاء">
+          <button type="button" class="ag-tab" role="tab" data-ag-view="main" aria-selected="true">الوكلاء</button>
+          <button type="button" class="ag-tab" role="tab" data-ag-view="room" aria-selected="false">غرفة الوكلاء <span class="n" id="ag-room-n" style="display:none"></span></button>
+        </div>
       </div>
       <p id="ag-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px"></p>
-      <div id="ag-cards" class="ag-grid"></div>
 
-      <div class="ag-box">
-        <h3 style="margin: 0; font-size: 17px; font-weight: 700">أرقام هالأسبوع</h3>
-        <div id="ag-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px"></div>
-      </div>
-
-      <div class="ag-box">
-        <h3 style="margin: 0; font-size: 17px; font-weight: 700">ينتظر موافقتك <span id="ag-pend-n" class="dt-chip"></span></h3>
-        <div id="ag-pending" style="display: flex; flex-direction: column; gap: 10px"></div>
-      </div>
-
-      <div class="ag-box">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
-          <h3 style="margin: 0; font-size: 17px; font-weight: 700">سجل التقارير</h3>
-          <div id="ag-filter" role="group" aria-label="فلتر حسب الوكيل" style="display: flex; flex-wrap: wrap; gap: 6px"></div>
+      <div id="ag-main" style="display: flex; flex-direction: column; gap: 22px">
+        <div id="ag-cards" class="ag-grid"></div>
+        <div class="ag-box">
+          <h3 style="margin: 0; font-size: 17px; font-weight: 700">أرقام هالأسبوع</h3>
+          <div id="ag-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px"></div>
         </div>
-        <div id="ag-reports" style="display: flex; flex-direction: column; background: #15181D; border: 1px solid #262A31; border-radius: 14px; overflow: hidden"></div>
+        <div class="ag-box">
+          <h3 style="margin: 0; font-size: 17px; font-weight: 700">ينتظر موافقتك <span id="ag-pend-n" class="dt-chip"></span></h3>
+          <div id="ag-pending" style="display: flex; flex-direction: column; gap: 10px"></div>
+        </div>
+        <div class="ag-box">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+            <h3 style="margin: 0; font-size: 17px; font-weight: 700">سجل التقارير</h3>
+            <div id="ag-filter" role="group" aria-label="فلتر حسب الوكيل" style="display: flex; flex-wrap: wrap; gap: 6px"></div>
+          </div>
+          <div id="ag-reports" style="display: flex; flex-direction: column; background: #15181D; border: 1px solid #262A31; border-radius: 14px; overflow: hidden"></div>
+        </div>
+      </div>
+
+      <div id="ag-detail" style="display: none; flex-direction: column; gap: 16px"></div>
+
+      <div id="ag-roomv" style="display: none" class="ag-room">
+        <div class="ag-cbox">
+          <div class="ag-chead"><div class="ag-faces" id="ag-faces"></div><div><b>غرفة الوكلاء</b><div style="font-size:12px;color:#8C939E">اكتب <span class="ag-men">@اسم الوكيل</span> ويرد عليك في تشغيله الجاي</div></div></div>
+          <div class="ag-msgs" id="ag-msgs" aria-live="polite"></div>
+          <div class="ag-input">
+            <div class="ag-ats" id="ag-ats"></div>
+            <form id="ag-form"><textarea name="text" rows="1" maxlength="2000" placeholder="اكتب رسالة للوكلاء…" aria-label="رسالة للوكلاء"></textarea><button type="submit" class="dt-btn dt-ok" style="min-height:46px;padding:0 20px">إرسال</button></form>
+          </div>
+        </div>
+        <div class="ag-members" id="ag-members"></div>
       </div>
     </section>
     <section id="duet-admin" aria-labelledby="duet-h" style="display: flex; flex-direction: column; gap: 18px">
@@ -1273,7 +1345,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     var ts = fRows.filter(function (t) { return clientOf(t) === k; }).sort(function (a, b) { return prk(a) - prk(b) || String(b.created_at).localeCompare(String(a.created_at)); });
     var url = ''; ts.some(function (t) { var u = (t.meta || {}).url; if (/^https?:\/\//i.test(u || '')) { url = u; return true; } return false; });
     var nk = k.replace(/\s+/g, '');
-    var reps = items.filter(function (r) { if (r.kind !== 'report') return false; var n = cleanTitle(r.title).replace(/\s+/g, ''); return n && (n.indexOf(nk) >= 0 || nk.indexOf(n) >= 0); });
+    var reps = vis().filter(function (r) { if (r.kind !== 'report') return false; var n = cleanTitle(r.title).replace(/\s+/g, ''); return n && (n.indexOf(nk) >= 0 || nk.indexOf(n) >= 0); });
     if (!url) reps.some(function (r) { var L = reportLinks(r); if (L[0]) { url = L[0].url; return true; } return false; });
     return { k: k, ts: ts, url: url, reps: reps };
   }
@@ -1329,7 +1401,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if (b.dataset.fopenrep) { fdlg.close(); openReader(b.dataset.fopenrep); return; }
     var fk = b.dataset.fapprove || b.dataset.freject; if (fk == null) return;
     e.stopPropagation();
-    var ids = items.filter(function (t) { return t.kind === 'task' && t.status === 'pending' && clientOf(t) === fk; }).map(function (t) { return t.id; });
+    var ids = vis().filter(function (t) { return t.kind === 'task' && t.status === 'pending' && clientOf(t) === fk; }).map(function (t) { return t.id; });
     var armKey = (b.dataset.fapprove ? 'a:' : 'r:') + fk;
     if (fArm !== armKey) { fArm = armKey; var old = b.textContent; b.textContent = 'تأكيد؟ (' + ids.length + ')'; setTimeout(function () { if (fArm === armKey) { fArm = null; if (b.isConnected) b.textContent = old; } }, 4000); return; }
     fArm = null; b.disabled = true; showErr('');
@@ -1339,7 +1411,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   });
 
   function renderTasks() {
-    var list = items.filter(function (i) { return i.kind === 'task'; });
+    var list = vis().filter(function (i) { return i.kind === 'task'; });
     var pend = list.filter(function (i) { return i.status === 'pending'; }).length;
     document.getElementById('dt-pending').textContent = pend ? '(' + pend + ')' : '';
     var rows = list.filter(function (i) { return i.status === tf; });
@@ -1448,7 +1520,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     return ls[0] ? ls[0].replace(/^[-•*\d.)\s]+/, '') : String(body || '').slice(0, 160);
   }
   function renderReports() {
-    var rows = items.filter(function (i) { return i.kind === 'report'; });
+    var rows = vis().filter(function (i) { return i.kind === 'report'; });
     var q = rpQuery.trim().toLowerCase();
     var FL = rpFolders();
     if (rpFilter.indexOf('f:') === 0 && FL.indexOf(rpFilter.slice(2)) < 0) rpFilter = 'all';
@@ -1577,7 +1649,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   });
 
   function renderEmails() {
-    var rows = items.filter(function (i) { return i.kind === 'email'; });
+    var rows = vis().filter(function (i) { return i.kind === 'email'; });
     document.getElementById('dt-list-email').innerHTML = waiting('email') + (rows.length ? rows.map(function (e) {
       var m = e.meta || {}, inc = m.incoming, open = e.status === 'draft';
       return '<article data-id="' + e.id + '" style="padding:18px 20px;background:#15181D;border:1px solid ' + (open ? '#3A4A1C' : '#262A31') + ';border-radius:16px;display:flex;flex-direction:column;gap:10px">' +
@@ -1592,8 +1664,12 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   }
   function renderAll() { renderTasks(); renderReports(); renderEmails(); }
 
+  // شغل الوكلاء (تقاريرهم ومهامهم) يطلع في قسم الوكلاء بس، مو هنا
+  var agentNames = [];
+  function vis() { return items.filter(function (i) { return agentNames.indexOf(i.created_by) < 0; }); }
   function load() {
-    return Auth.request('/api/duet').then(function (r) { items = r || []; renderAll(); }).catch(function (e) { showErr(e.message || 'ما قدرنا نجيب بيانات Claude Duet.'); });
+    return Promise.all([Auth.request('/api/duet'), Auth.request('/api/agents').catch(function () { return []; })])
+      .then(function (res) { items = res[0] || []; agentNames = (res[1] || []).map(function (a) { return a.name; }); renderAll(); }).catch(function (e) { showErr(e.message || 'ما قدرنا نجيب بيانات Claude Duet.'); });
   }
   function fields(card) { var o = {}; card.querySelectorAll('[data-f]').forEach(function (x) { o[x.dataset.f] = x.value; }); return o; }
   function byId(id) { return items.filter(function (x) { return String(x.id) === String(id); })[0]; }
@@ -1674,43 +1750,69 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
 <script src="js/transition.js"></script>
 <script src="js/loading.js"></script>
 <script>
-/* الوكلاء — وكلاء Claude بأسمائهم: حالتهم، آخر تشغيل، تقاريرهم، واللي ينتظر موافقتك (الأونرز بس) */
+/* الوكلاء — شخصياتهم، ملف كل وكيل (وش سوّا)، وغرفة الوكلاء (شات جماعي). الأونرز بس */
 (function () {
   var box = document.getElementById('agents-admin');
   var me = Auth.current();
   if (!box || !me || !Auth.can('useDuet', me)) return;
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // شخصيات بكسل آرت (16×16) — كل حرف لون
+  var PIX = {
+    nazer: { pal: { k: '#0D0F12', s: '#E8B48A', h: '#4A3A2A', g: '#B8F34A', w: '#F2F3F5', t: '#2E6B3A' }, px: [
+      '................', '.....hhhhhh.....', '....hhhhhhhh....', '....hssssssh....', '....ssssssss....', '...gggsssgggs...', '...gwgsssgwgs...', '...gggsssgggs...',
+      '....ssssssss....', '.....ss..ss.....', '......ssss......', '....tttttttt....', '...ttttwwtttt...', '..tttttwwttttt..', '..tttttwwttttt..', '..tttttttttttt..'] },
+    sayyad: { pal: { k: '#0D0F12', s: '#D9A57C', c: '#2F6FB0', v: '#7CC4FF', j: '#3B4A5C', n: '#222' }, px: [
+      '................', '.....cccccc.....', '....cccccccc....', '...vvvvvvvvvv...', '....ssssssss....', '....sksssks.....', '....ssssssss....', '....ssskkss.....',
+      '.....ssssss.....', '......ssss......', '....jjjjjjjj....', '...jjnnjjnnjj...', '..jjjnnjjnnjjj..', '..jjjjjjjjjjjj..', '..jjjjjjjjjjjj..', '..jjjjjjjjjjjj..'] },
+    hares: { pal: { k: '#0D0F12', s: '#C98E66', m: '#8A8F98', o: '#FFB547', a: '#5A4630', r: '#C0392B' }, px: [
+      '................', '.....mmmmmm.....', '....mmmmmmmm....', '...mmmmoommmm...', '...mmssssssmm...', '...msksssksm....', '....ssssssss....', '....ssskkss.....',
+      '.....ssssss.....', '......ssss......', '...aaaaaaaaaa...', '..aaaoooooaaaa..', '..aaoooroooaaa..', '..aaaoooooaaaa..', '..aaaaoooaaaaa..', '..aaaaaaaaaaaa..'] },
+    sameh: { pal: { k: '#0D0F12', s: '#E2B596', h: '#2A1E1A', p: '#C79BFF', d: '#7A4FC0', w: '#F2F3F5', l: '#5E3C8F', m: '#8B3A3A' }, px: [
+      '................', '....pppppppp....', '...p.hhhhhh.p...', '..ddhhhhhhhhdd..', '..ddhssssssh.dd.', '..ddsksssksdd...', '...dsssssssd....', '....sssmmss.....',
+      '.....ssssss.....', '......ssss......', '....llllllll....', '...llllwwllll...', '..llllwwwwllll..', '..lllllwwlllll..', '..llllllllllll..', '..llllllllllll..'] }
+  };
+  var svgCache = {};
+  function pix(slug) {
+    var a = PIX[slug]; if (!a) return '';
+    if (svgCache[slug]) return svgCache[slug];
+    var r = '';
+    a.px.forEach(function (row, y) { for (var x = 0; x < row.length; x++) { var c = a.pal[row[x]]; if (c) r += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + c + '"/>'; } });
+    return (svgCache[slug] = '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' + r + '</svg>');
+  }
+  function av(a, size) {
+    var c = (a && a.color) || '#B8F34A', s = a && pix(a.slug);
+    return '<span class="ag-av ' + (size || '') + (s ? '' : ' txt') + '" style="--agc:' + c + '" aria-hidden="true">' + (s || esc(((a && a.name) || '؟').charAt(0))) + '</span>';
+  }
+  function userAv(name) { return '<span class="ag-av sm txt" style="--agc:#333943;color:#D7DBE1" aria-hidden="true">' + esc((name || '؟').charAt(0)) + '</span>'; }
+
   var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-  function hour(d) { var h = d.getHours(), m = d.getMinutes(); var p = h < 12 ? (h < 5 ? 'الفجر' : 'الصبح') : h < 15 ? 'الظهر' : h < 18 ? 'العصر' : h < 20 ? 'المغرب' : 'الليل'; var h12 = h % 12 || 12; return h12 + (m ? ':' + String(m).padStart(2, '0') : '') + ' ' + p; }
+  function hour(d) { var h = d.getHours(), m = d.getMinutes(); var p = h < 12 ? (h < 5 ? 'الفجر' : 'الصبح') : h < 15 ? 'الظهر' : h < 18 ? 'العصر' : h < 20 ? 'المغرب' : 'الليل'; return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + ' ' + p; }
   function day(d) { var t = new Date(); t.setHours(0, 0, 0, 0); var x = new Date(d); x.setHours(0, 0, 0, 0); var diff = Math.round((x - t) / 864e5);
     return diff === 0 ? 'اليوم' : diff === -1 ? 'أمس' : diff === 1 ? 'بكرة' : (diff > -7 && diff < 7 ? DAYS[x.getDay()] : x.getDate() + '/' + (x.getMonth() + 1)); }
   function nice(v) { if (!v) return null; var d = new Date(v); if (isNaN(d)) return null; return day(d) + ' ' + hour(d); }
   var ST = { active: ['#B8F34A', 'rgba(184,243,74,.12)'], paused: ['#9AA1AC', '#1E2228'], problem: ['#FF8A8A', 'rgba(255,138,138,.12)'] };
-  var agents = [], filter = '', busy = false;
+  function stChip(a) { var c = ST[a.state] || ST.active; return '<span class="ag-st" style="color:' + c[0] + ';background:' + c[1] + '"><i></i>' + esc(a.state_label) + '</span>'; }
+
+  var agents = [], filter = '', busy = false, view = 'main', detailId = null, detailFilter = 'all', chat = [], lastChat = 0;
   var err = document.getElementById('ag-err');
   function showErr(m) { err.textContent = m || ''; err.style.display = m ? '' : 'none'; }
+  function bySlug(s) { return agents.filter(function (a) { return a.slug === s; })[0]; }
 
+  /* ---------- الكروت ---------- */
   function renderCards() {
     document.getElementById('ag-cards').innerHTML = agents.map(function (a) {
-      var c = ST[a.state] || ST.active, last = nice(a.last_run_at), next = nice(a.next_run_at);
-      return '<article class="ag-card" data-state="' + a.state + '">' +
-        '<div style="display:flex;gap:12px;align-items:flex-start">' +
-          '<span class="ag-av" aria-hidden="true">' + esc((a.name || '؟').charAt(0)) + '</span>' +
-          '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong style="font-size:18px">' + esc(a.name) + '</strong>' +
-            '<span class="ag-st" style="color:' + c[0] + ';background:' + c[1] + '"><i></i>' + esc(a.state_label) + '</span></div>' +
-            '<span style="font-size:13.5px;color:#B4BAC4;line-height:1.7">' + esc(a.job) + '</span>' +
-          '</div></div>' +
-        '<div style="display:flex;flex-direction:column;gap:6px">' +
-          '<div class="ag-row"><span>آخر تشغيل</span><b>' + (last ? 'آخر مرة ' + last : 'ما اشتغل للحين') + '</b></div>' +
-          '<div class="ag-row"><span>التشغيل الجاي</span><b>' + (a.paused ? 'موقف' : (next || '—')) + '</b></div>' +
-          '<div class="ag-row"><span>الجدول</span><b>' + esc(a.schedule || '—') + '</b></div>' +
-        '</div>' +
-        '<p class="ag-res">' + (a.last_result ? esc(a.last_result) : '<span style="color:#8C939E">ما فيه نتيجة للحين</span>') + '</p>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:auto">' +
-          (a.last_report_id ? '<button type="button" class="ag-link" data-ag-report="' + a.last_report_id + '">افتح التقرير ←</button>' : '<span></span>') +
-          '<button type="button" class="dt-btn" data-ag-pause="' + a.id + '" data-on="' + (a.paused ? '0' : '1') + '">' + (a.paused ? 'شغّله' : 'أوقفه') + '</button>' +
-        '</div></article>';
+      var last = nice(a.last_run_at), next = nice(a.next_run_at);
+      return '<button type="button" class="ag-card" data-ag-open="' + a.id + '" data-state="' + a.state + '" style="--agc:' + esc(a.color) + '" aria-label="ملف ' + esc(a.name) + '">' +
+        '<div style="display:flex;gap:14px;align-items:center;width:100%">' + av(a) +
+          '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="ag-name">' + esc(a.name) + '</span>' + stChip(a) + '</div>' +
+            '<span class="ag-title">' + esc(a.title || '') + '</span></div></div>' +
+        '<p class="ag-quote">' + (a.last_result ? '«' + esc(a.last_result) + '»' : '«' + esc(a.quote || a.job) + '»') + '</p>' +
+        (a.traits && a.traits.length ? '<div class="ag-traits">' + a.traits.map(function (t) { return '<span class="dt-chip">' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
+        '<div class="ag-row"><span>آخر مرة</span><b>' + (last || 'ما اشتغل للحين') + '</b></div>' +
+        '<div class="ag-row"><span>الجاي</span><b>' + (a.paused ? 'موقف' : (next || '—')) + '</b></div>' +
+        '<span class="ag-hint">اضغط وشوف وش سوّا ←</span></button>';
     }).join('');
     document.getElementById('ag-filter').innerHTML = [{ slug: '', name: 'الكل' }].concat(agents).map(function (a) {
       var on = filter === a.slug;
@@ -1718,12 +1820,11 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     }).join('');
   }
   function renderStats(s) {
-    var T = [['عملاء لقوهم', s.leads, '#7CC4FF'], ['شكاوى', s.complaints, '#FFB547'], ['مشاكل', s.problems, '#FF8A8A'], ['مرات التشغيل', s.runs, '#B8F34A']];
+    var T = [['عملاء لقوهم', s.leads, '#7CC4FF'], ['شكاوى', s.complaints, '#C79BFF'], ['مشاكل', s.problems, '#FFB547'], ['مرات التشغيل', s.runs, '#B8F34A']];
     document.getElementById('ag-stats').innerHTML = T.map(function (t) { return '<div class="ag-stat"><span style="font-size:13px;color:#9AA1AC">' + t[0] + '</span><b class="mono" style="color:' + t[2] + '">' + (t[1] || 0) + '</b></div>'; }).join('');
   }
   function renderPending(p) {
-    var n = p.tasks.length + p.leads.length;
-    document.getElementById('ag-pend-n').textContent = n;
+    document.getElementById('ag-pend-n').textContent = p.tasks.length + p.leads.length;
     var html = p.leads.map(function (l) {
       return '<div class="ag-item"><div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 260px">' +
         '<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="dt-chip" style="color:#7CC4FF">عميل محتمل</span><strong>' + esc(l.name) + '</strong><span style="font-size:12px;color:#8C939E">من ' + esc(l.agent) + ' · ' + esc(nice(l.created_at) || '') + '</span></span>' +
@@ -1745,6 +1846,119 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     }).join('') : '<p style="margin:0;padding:22px;text-align:center;color:#8C939E">ما فيه تقارير' + (filter ? ' من هذا الوكيل' : ' من الوكلاء') + ' للحين.</p>';
   }
   function loadReports() { return Auth.request('/api/agents/reports' + (filter ? '?agent=' + encodeURIComponent(filter) : '')).then(renderReports); }
+
+  /* ---------- ملف الوكيل ---------- */
+  var IT = { lead: ['عميل', '#7CC4FF'], task: ['مهمة', '#C79BFF'], report: ['تقرير', '#B8F34A'], email: ['إيميل', '#FFB547'], chat: ['رسالة', '#9AA1AC'] };
+  var ITST = { pending: 'ينتظر موافقتك', approved: 'اعتمدته', rejected: 'رفضته' };
+  function renderDetail(h) {
+    var a = h.agent, s = h.stats, el = document.getElementById('ag-detail');
+    var cnt = { all: 0, lead: 0, report: 0, task: 0, chat: 0 };
+    h.timeline.forEach(function (g) { g.items.forEach(function (i) { cnt[i.type] = (cnt[i.type] || 0) + 1; cnt.all++; }); });
+    var F = [['all', 'الكل'], ['lead', 'عملاء'], ['report', 'تقارير'], ['task', 'مهام'], ['chat', 'رسائل']];
+    var groups = h.timeline.map(function (g) {
+      var its = g.items.filter(function (i) { return detailFilter === 'all' || i.type === detailFilter; });
+      if (detailFilter !== 'all' && !its.length) return '';
+      var d = g.at ? new Date(g.at) : null;
+      return '<div class="ag-ti"><div class="ag-when">' + (d ? esc(day(d)) + '<br>' + esc(hour(d)) : '') + '</div><div class="ag-dot" style="' + (g.status === 'problem' || g.status === 'error' ? 'background:#FF8A8A' : '') + '"></div>' +
+        '<div class="ag-what"><b>' + esc(g.result || 'تشغيل') + '</b>' +
+        (its.length ? '<div class="ag-its">' + its.map(function (i) {
+          var t = IT[i.type] || ['', '#9AA1AC'];
+          if (i.type === 'report') return '<button type="button" class="ag-it" data-ag-report="' + i.id + '" style="background:transparent;font-family:inherit;cursor:pointer;color:' + t[1] + ';border-color:#2A3A52">تقرير: ' + esc(i.title) + ' ←</button>';
+          if (i.type === 'chat') return '<span class="ag-it" style="color:#B4BAC4;white-space:normal">«' + esc(i.title) + '»</span>';
+          return '<span class="ag-it"><span style="color:' + t[1] + '">' + t[0] + ':</span> ' + esc(i.title) + (ITST[i.status] ? ' — ' + ITST[i.status] : '') + '</span>';
+        }).join('') + '</div>' : '') +
+        (g.report_id && !its.some(function (i) { return i.type === 'report' && i.id === g.report_id; }) ? '<button type="button" class="ag-link" data-ag-report="' + g.report_id + '" style="align-self:flex-start">افتح التقرير ←</button>' : '') +
+        '</div></div>';
+    }).join('');
+    el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:19px">' + esc(a.name) + ' — وش سوّا</h3><button type="button" class="dt-btn" data-ag-back>← رجوع للوكلاء</button></div>' +
+      '<div class="ag-detail" style="--agc:' + esc(a.color) + '">' +
+        '<div class="ag-panel">' +
+          '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">' + av(a, 'lg') +
+            '<div><div class="ag-name">' + esc(a.name) + '</div><div class="ag-title">' + esc(a.title || '') + '</div></div>' + stChip(a) + '</div>' +
+          '<p class="ag-quote">«' + esc(a.quote || a.job) + '»</p>' +
+          '<p style="margin:0;font-size:13.5px;color:#B4BAC4;line-height:1.7">' + esc(a.job) + '</p>' +
+          (a.traits && a.traits.length ? '<div class="ag-traits">' + a.traits.map(function (t) { return '<span class="dt-chip">' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
+          '<div class="ag-mini">' + (s.leads ? '<div><b style="color:' + esc(a.color) + '">' + s.leads + '</b><span>عميل لقاهم</span></div><div><b>' + s.approved + '</b><span>اعتمدتهم</span></div>'
+            : '<div><b style="color:' + esc(a.color) + '">' + s.reports + '</b><span>تقرير</span></div><div><b>' + s.tasks + '</b><span>مهمة رفعها</span></div>') + '<div><b>' + s.runs + '</b><span>مرات شغل</span></div></div>' +
+          '<div class="ag-row"><span>الجدول</span><b>' + esc(a.schedule || '—') + '</b></div>' +
+          '<div class="ag-row"><span>التشغيل الجاي</span><b>' + (a.paused ? 'موقف' : (nice(a.next_run_at) || '—')) + '</b></div>' +
+          '<div style="display:flex;gap:8px"><button type="button" class="dt-btn" style="flex:1" data-ag-pause="' + a.id + '" data-on="' + (a.paused ? '0' : '1') + '">' + (a.paused ? 'شغّله' : 'أوقفه') + '</button>' +
+          '<button type="button" class="dt-btn" style="flex:1" data-ag-talk="' + esc(a.name) + '">كلّمه في الغرفة</button></div>' +
+        '</div>' +
+        '<div class="ag-panel">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:17px">سجل شغله</b><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          F.map(function (f) { var on = detailFilter === f[0]; return '<button type="button" class="dt-btn" data-ag-df="' + f[0] + '" aria-pressed="' + on + '" style="min-height:34px;padding:0 12px' + (on ? ';background:var(--accent);border-color:var(--accent);color:#0D0F12;font-weight:600' : '') + '">' + f[1] + ' <span class="mono" style="opacity:.7">' + (cnt[f[0]] || 0) + '</span></button>'; }).join('') + '</div></div>' +
+          (groups ? '<div class="ag-tl">' + groups + '</div>' : '<p style="margin:0;padding:24px;text-align:center;color:#8C939E">ما سوّا شي للحين. أول ما يشتغل بيطلع شغله هنا.</p>') +
+        '</div></div>';
+  }
+  function openDetail(id) {
+    detailId = Number(id);
+    Auth.request('/api/agents/' + detailId + '/history').then(function (h) { renderDetail(h); setView('detail'); }).catch(function (e) { showErr(e.message); });
+  }
+
+  /* ---------- غرفة الوكلاء ---------- */
+  var SEEN = 'shafra_agroom_seen_' + me.id;
+  function seen() { try { return Number(localStorage.getItem(SEEN)) || 0; } catch (e) { return 0; } }
+  function markSeen() { try { localStorage.setItem(SEEN, String(lastChat)); } catch (e) {} roomBadge(); }
+  function roomBadge() {
+    var n = chat.filter(function (m) { return m.id > seen() && m.kind === 'agent'; }).length, b = document.getElementById('ag-room-n');
+    b.textContent = n; b.style.display = n && view !== 'room' ? '' : 'none';
+  }
+  function fmtText(t) {
+    var h = esc(t);
+    agents.forEach(function (a) { h = h.split('@' + esc(a.name)).join('<span class="ag-men">@' + esc(a.name) + '</span>'); });
+    return h.replace(/\n/g, '<br>');
+  }
+  function renderRoom() {
+    document.getElementById('ag-faces').innerHTML = agents.map(function (a) { return av(a, 'sm'); }).join('');
+    document.getElementById('ag-ats').innerHTML = agents.map(function (a) { return '<button type="button" class="ag-at" data-ag-at="' + esc(a.name) + '" style="--agc:' + esc(a.color) + '">@' + esc(a.name) + '</button>'; }).join('');
+    document.getElementById('ag-members').innerHTML = '<b style="font-size:14px;color:#9AA1AC">في الغرفة</b>' + agents.map(function (a) {
+      return '<div class="ag-mem" style="--agc:' + esc(a.color) + '">' + av(a, 'sm') + '<div><b style="color:' + esc(a.color) + '">' + esc(a.name) + '</b><small>' + esc(a.title || '') + ' · ' + (a.paused ? 'موقف' : 'الجاي ' + esc(nice(a.next_run_at) || '—')) + '</small></div></div>';
+    }).join('');
+    var box2 = document.getElementById('ag-msgs'), atBottom = box2.scrollHeight - box2.scrollTop - box2.clientHeight < 80, html = '', lastDay = '';
+    chat.forEach(function (m, i) {
+      var d = new Date(m.created_at), dk = d.toDateString();
+      if (dk !== lastDay) { html += '<div class="ag-sys">' + esc(day(d)) + '</div>'; lastDay = dk; }
+      var t = '<span class="meta">' + esc(hour(d)) + '</span>';
+      if (m.kind === 'agent') {
+        var a = bySlug(m.agent) || { name: m.name, color: '#9AA1AC' };
+        html += '<div class="ag-msg" style="--agc:' + esc(a.color) + '">' + av(a, 'sm') + '<div class="b"><span class="who">' + esc(a.name) + '</span><span>' + fmtText(m.text) + '</span>' +
+          (m.report_id ? '<button type="button" class="ag-att" data-ag-report="' + m.report_id + '">افتح التقرير ←</button>' : '') + t + '</div></div>';
+      } else {
+        var mine = m.user_id === Number(me.apiId || me.id);
+        html += '<div class="ag-msg' + (mine ? ' me' : '') + '" style="--agc:#B8F34A">' + userAv(m.name) + '<div class="b"><span class="who">' + esc(m.name) + '</span><span>' + fmtText(m.text) + '</span>' + t +
+          (mine ? '<button type="button" class="ag-link" data-ag-del="' + m.id + '" style="align-self:flex-start;font-size:11.5px;color:#8C939E">حذف</button>' : '') + '</div></div>';
+        // متى بيرد الوكيل المذكور (لو ما رد بعدها)
+        (m.mentions || []).forEach(function (sl) {
+          var replied = chat.slice(i + 1).some(function (x) { return x.kind === 'agent' && x.agent === sl; });
+          var a2 = bySlug(sl);
+          if (!replied && a2) html += '<div class="ag-sys">' + esc(a2.name) + (a2.paused ? ' موقف، ما بيرد لين تشغّله' : ' بيرد عليك ' + esc(nice(a2.next_run_at) || 'في تشغيله الجاي')) + '</div>';
+        });
+      }
+    });
+    box2.innerHTML = html || '<div class="ag-sys" style="margin:auto">الغرفة فاضية. أول ما يشتغل الوكلاء بيكتبون هنا، وتقدر تكلمهم الحين.</div>';
+    if (atBottom || view === 'room') box2.scrollTop = box2.scrollHeight;
+    if (view === 'room') markSeen(); else roomBadge();
+  }
+  function loadChat() {
+    return Auth.request('/api/agents/chat' + (lastChat ? '?after=' + lastChat : '')).then(function (rows) {
+      if (!rows.length && chat.length) return;
+      chat = lastChat ? chat.concat(rows) : rows;
+      if (chat.length) lastChat = chat[chat.length - 1].id;
+      renderRoom();
+    });
+  }
+
+  /* ---------- التنقل ---------- */
+  function setView(v) {
+    view = v;
+    document.getElementById('ag-main').style.display = v === 'main' ? 'flex' : 'none';
+    document.getElementById('ag-detail').style.display = v === 'detail' ? 'flex' : 'none';
+    document.getElementById('ag-roomv').style.display = v === 'room' ? 'grid' : 'none';
+    box.querySelectorAll('[data-ag-view]').forEach(function (t) { t.setAttribute('aria-selected', String(t.getAttribute('data-ag-view') === (v === 'detail' ? 'main' : v))); });
+    if (v === 'room') { var b = document.getElementById('ag-msgs'); b.scrollTop = b.scrollHeight; markSeen(); }
+    box.scrollIntoView({ block: 'start' });
+  }
   function load() {
     showErr('');
     return Promise.all([
@@ -1752,23 +1966,43 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       Auth.request('/api/agents/stats').then(renderStats),
       Auth.request('/api/agents/pending').then(renderPending),
       loadReports()
-    ]).catch(function (e) { showErr(e.message || 'ما قدرنا نجيب بيانات الوكلاء.'); });
+    ]).then(loadChat).then(function () { if (view === 'detail' && detailId) return Auth.request('/api/agents/' + detailId + '/history').then(renderDetail); })
+      .catch(function (e) { showErr(e.message || 'ما قدرنا نجيب بيانات الوكلاء.'); });
   }
   function act(p) { if (busy) return; busy = true; p.then(function () { if (window.reloadDuet) window.reloadDuet(); return load(); }).catch(function (e) { showErr(e.message); }).then(function () { busy = false; }); }
   box.addEventListener('click', function (e) {
     var b;
     if ((b = e.target.closest('[data-ag-report]'))) { if (window.openDuetReport) window.openDuetReport(b.getAttribute('data-ag-report')); return; }
+    if ((b = e.target.closest('[data-ag-open]'))) { detailFilter = 'all'; openDetail(b.getAttribute('data-ag-open')); return; }
+    if (e.target.closest('[data-ag-back]')) { setView('main'); return; }
+    if ((b = e.target.closest('[data-ag-view]'))) { setView(b.getAttribute('data-ag-view')); return; }
+    if ((b = e.target.closest('[data-ag-df]'))) { detailFilter = b.getAttribute('data-ag-df'); Auth.request('/api/agents/' + detailId + '/history').then(renderDetail); return; }
+    if ((b = e.target.closest('[data-ag-talk]'))) { setView('room'); var ta = document.querySelector('#ag-form textarea'); ta.value = '@' + b.getAttribute('data-ag-talk') + ' '; ta.focus(); return; }
+    if ((b = e.target.closest('[data-ag-at]'))) { var t = document.querySelector('#ag-form textarea'); t.value = (t.value && !/\s$/.test(t.value) ? t.value + ' ' : t.value) + '@' + b.getAttribute('data-ag-at') + ' '; t.focus(); return; }
+    if ((b = e.target.closest('[data-ag-del]'))) { Auth.request('/api/agents/chat/' + b.getAttribute('data-ag-del'), { method: 'DELETE' }).then(function () { lastChat = 0; chat = []; return loadChat(); }).catch(function (x) { showErr(x.message); }); return; }
     if ((b = e.target.closest('[data-ag-filter]'))) { filter = b.getAttribute('data-ag-filter'); renderCards(); loadReports().catch(function (x) { showErr(x.message); }); return; }
     if ((b = e.target.closest('[data-ag-pause]'))) { act(Auth.request('/api/agents/' + b.getAttribute('data-ag-pause'), { method: 'PATCH', body: { paused: b.getAttribute('data-on') === '1' } })); return; }
     if ((b = e.target.closest('[data-lead-ok]'))) { act(Auth.request('/api/agents/leads/' + b.getAttribute('data-lead-ok') + '/approve', { method: 'POST' })); return; }
     if ((b = e.target.closest('[data-lead-no]'))) { act(Auth.request('/api/agents/leads/' + b.getAttribute('data-lead-no') + '/reject', { method: 'POST' })); return; }
     if ((b = e.target.closest('[data-task-ok]'))) { act(Auth.request('/api/duet/' + b.getAttribute('data-task-ok') + '/approve', { method: 'POST' })); return; }
     if ((b = e.target.closest('[data-task-no]'))) { act(Auth.request('/api/duet/' + b.getAttribute('data-task-no') + '/reject', { method: 'POST' })); return; }
-    if (e.target.closest('#ag-refresh')) load();
   });
+  var form = document.getElementById('ag-form');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var t = form.text.value.trim(); if (!t) return;
+    var btn = form.querySelector('button'); btn.disabled = true;
+    Auth.request('/api/agents/chat', { method: 'POST', body: { text: t } }).then(function () { form.text.value = ''; return loadChat(); })
+      .catch(function (x) { showErr(x.message); }).then(function () { btn.disabled = false; form.text.focus(); });
+  });
+  form.text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
   var R = typeof Auth.ready === 'function' ? Auth.ready() : Promise.resolve();
   R.then(load);
-  setInterval(function () { if (!document.hidden && box.style.display !== 'none') load(); }, 60000);
+  var tick = 0;
+  setInterval(function () {
+    if (document.hidden || box.style.display === 'none') return;
+    if (view === 'room') loadChat().catch(function () {}); else if (++tick % 4 === 0) load();
+  }, 15000);
 })();
 </script>
 <script>
