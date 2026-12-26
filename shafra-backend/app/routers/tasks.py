@@ -644,6 +644,18 @@ AGENT_SEEDS = [
      "quote": "أسمع العميل للآخر، وأكتب لكم وش يبغى بالضبط وش اللي مزعّله."},
 ]
 
+# روابط ثابتة يحفظها الوكيل، ترجع له مع whoami (في موعده وفي الغرفة). زد أو شيل من هنا
+_SHAFRA, _SOFRAH = "https://shafra-taupe.vercel.app", "https://www.sofraah.com"
+AGENT_LINKS = {
+    "hares": {
+        "شفرة": [_SHAFRA + x for x in ("/", "/works.html", "/contact.html", "/projects/project.html?id=sofrah",
+                                       "/projects/project.html?id=city-challenge", "/projects/project.html?id=wafr", "/sitemap.xml")],
+        "سيرفر شفرة": ["https://shafra-hcjd.onrender.com/api/works"],
+        "سفرة": [_SOFRAH + x for x in ("/", "/countries", "/countries/asia/turkey", "/events", "/events?event=sodh",
+                                       "/recipes", "/recipes?recipe=kabsa", "/plan", "/about")],
+    },
+}
+
 
 def seed_agents() -> None:
     """يضيف الوكلاء الأساسيين، ويكمّل شخصياتهم لو انضافوا قبل (بدون ما يمسح تعديلاتك)"""
@@ -1080,7 +1092,7 @@ def _mcp_call(name: str, a: dict, db: Session):
                           "في آخر شغلك اكتب ملخص قصير في الغرفة بـ room_post (ومعه report_id لو كتبت تقرير).",
                           "كل اللي ترفعه (تقارير، مهام، عملاء) ينتظر موافقة الأونر. لا ترسل شي لعميل أو لأحد برا.",
                           "في آخر التشغيل نادِ agent_checkin بنتيجة قصيرة."],
-                "other_agents": others}
+                "other_agents": others, **({"links": AGENT_LINKS[me.slug]} if me.slug in AGENT_LINKS else {})}
 
     if name == "agent_checkin":
         me = _agent_or_error(db, a.get("agent"))
