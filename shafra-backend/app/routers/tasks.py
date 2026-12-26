@@ -1,7 +1,7 @@
 import re
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
@@ -736,7 +736,7 @@ def _agent_out(a: Agent) -> dict:
     st, label = _agent_state(a)
     nxt = _next_run(a)
     return {"id": a.id, "slug": a.slug, "name": a.name, "job": a.job, "schedule": a.schedule, "paused": a.paused,
-            "title": a.title or "", "quote": a.quote or "", "traits": a.traits or [], "color": a.color or "#B8F34A",
+            "title": a.title or "", "quote": a.quote or "", "traits": a.traits or [], "color": a.color or "#B8F34A", "live": _room_live(),
             "state": st, "state_label": label, "last_run_at": a.last_run_at, "next_run_at": nxt,
             "last_status": a.last_status, "last_result": a.last_result, "last_report_id": a.last_report_id, "runs": a.runs}
 
@@ -835,6 +835,31 @@ def agents_lead_reject(lead_id: int, user: User = Depends(require("useDuet")), d
     db.commit()
 
 
+def _room_live() -> bool:
+    st = get_settings()
+    return st.ROOM_FIRE_URL.strip().startswith("https://api.anthropic.com/") and bool(st.ROOM_FIRE_TOKEN.strip())
+
+
+def _fire_room(slugs: list[str]) -> bool:
+    """نداء من الغرفة: يشغّل «مجيب الغرفة» الحين فيرد باسم الوكلاء المنادين. False = يردون في موعدهم"""
+    import logging
+    import urllib.request
+
+    if not slugs or not _room_live():
+        return False
+    st = get_settings()
+    req = urllib.request.Request(
+        st.ROOM_FIRE_URL.strip(), method="POST", data=json.dumps({"text": "room-mention: " + ",".join(slugs)}).encode(),
+        headers={"Authorization": f"Bearer {st.ROOM_FIRE_TOKEN.strip()}", "anthropic-version": "2023-06-01",
+                 "anthropic-beta": "experimental-cc-routine-2026-04-01", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=12) as r:
+            return r.status == 200
+    except Exception as e:  # noqa: BLE001 — لو فشل النداء يرد في موعده
+        logging.getLogger("shafra.agents").warning("نداء الغرفة فشل: %s", e)
+        return False
+
+
 def _mentions(db: Session, text: str) -> list[str]:
     """@اسم في الرسالة → slugs الوكلاء"""
     out = []
@@ -848,7 +873,7 @@ def _mentions(db: Session, text: str) -> list[str]:
 def _msg_out(m: AgentMessage, agents: dict) -> dict:
     a = agents.get(m.agent_id)
     return {"id": m.id, "kind": "agent" if m.agent_id else "user", "agent": a.slug if a else None, "name": (a.name if a else m.name),
-            "user_id": m.user_id, "text": m.text, "report_id": m.report_id, "mentions": m.mentions or [], "created_at": m.created_at}
+            "user_id": m.user_id, "text": m.text, "report_id": m.report_id, "mentions": m.mentions or [], "fired": m.fired or [], "created_at": m.created_at}
 
 
 @agents_router.get("/chat")
@@ -870,6 +895,12 @@ def agents_chat_send(data: dict = Body(...), user: User = Depends(require("useDu
     m = AgentMessage(user_id=user.id, name=user.name, text=text, mentions=_mentions(db, text))
     db.add(m)
     db.commit()
+    # نداء الأونر بس يشغّل الوكيل فورًا. ذكر وكيل لوكيل ينتظر موعده، عشان ما يصير دوران
+    paused = {x.slug for x in db.scalars(select(Agent).where(Agent.paused.is_(True))).all()}
+    fired = [sl for sl in m.mentions if sl not in paused]
+    if _fire_room(fired):
+        m.fired = fired
+        db.commit()
     return _msg_out(m, {})
 
 
@@ -1045,9 +1076,10 @@ def _mcp_call(name: str, a: dict, db: Session):
         agents = {x.id: x for x in db.scalars(select(Agent)).all()}
         lim = max(1, min(50, int(a.get("limit") or 20)))
         recent = list(reversed(db.scalars(select(AgentMessage).order_by(AgentMessage.id.desc()).limit(lim)).all()))
-        last_mine = db.scalar(select(AgentMessage.id).where(AgentMessage.agent_id == me.id).order_by(AgentMessage.id.desc()).limit(1)) or 0
-        waiting = [m for m in db.scalars(select(AgentMessage).where(AgentMessage.id > last_mine).order_by(AgentMessage.id)).all()
+        waiting = [m for m in db.scalars(select(AgentMessage).where(AgentMessage.id > (me.room_done or 0)).order_by(AgentMessage.id)).all()
                    if me.slug in (m.mentions or []) and m.agent_id != me.id]
+        me.room_seen = db.scalar(select(func.max(AgentMessage.id))) or 0
+        db.commit()
         fmt = lambda m: {"id": m.id, "from": (agents[m.agent_id].name if m.agent_id in agents else m.name),
                          "is_agent": bool(m.agent_id), "text": m.text, "at": m.created_at}
         return {"mentions_waiting_for_you": [fmt(m) for m in waiting], "recent": [fmt(m) for m in recent],
@@ -1062,6 +1094,7 @@ def _mcp_call(name: str, a: dict, db: Session):
         rid = int(rid) if isinstance(rid, (int, str)) and str(rid).isdigit() else None
         m = AgentMessage(agent_id=me.id, name=me.name, text=text, report_id=rid, mentions=_mentions(db, text))
         db.add(m)
+        me.room_done = max(me.room_done or 0, me.room_seen or 0)  # رد على كل اللي قراه
         db.commit()
         return {"ok": True, "id": m.id}
 

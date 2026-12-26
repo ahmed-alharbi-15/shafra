@@ -436,6 +436,26 @@
         .ag-box{display:flex;flex-direction:column;gap:12px}
         .ag-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:#15181D;border:1px solid #262A31;border-radius:12px}
         .ag-link{background:none;border:0;padding:0;color:#9EC5FF;font-family:inherit;font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+        /* ينتظر موافقتك */
+        .pw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+        @media (max-width:420px){.pw-grid{grid-template-columns:1fr}}
+        .pw{display:flex;flex-direction:column;gap:12px;padding:18px;background:#15181D;border:1px solid #262A31;border-radius:18px;min-width:0}
+        .pw.hi{border-color:#3A4A1C}
+        .pw h4{margin:0;font-size:17px;font-weight:700;line-height:1.5;unicode-bidi:plaintext;text-align:right;overflow-wrap:anywhere}
+        .pw .loc{font-size:12.5px;color:#9AA1AC;unicode-bidi:plaintext;text-align:right}
+        .pw .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+        .pw .lb{font-size:12px;color:#8C939E;margin-bottom:2px}
+        .pw .tx{margin:0;font-size:13.5px;line-height:1.75;color:#C9CED6;overflow-wrap:anywhere}
+        .pw:not(.open) .tx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+        .pw .offer{padding:10px 12px;border-radius:12px;background:#0F1215}
+        .pw .offer .tx{color:#F2F3F5}
+        .pw .warn{margin:0;font-size:12.5px;line-height:1.7;color:#FFB547}
+        .pw .ct{display:flex;flex-wrap:wrap;gap:6px}
+        .pw .ct a,.pw .ct span{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;padding:6px 10px;border-radius:9px;border:1px solid #333943;color:#9EC5FF;text-decoration:none}
+        .pw .ct span{color:#9AA1AC;white-space:normal}
+        .pw .ct a:hover{border-color:#6AA8FF}
+        .pw .acts{display:flex;gap:8px;margin-top:auto;padding-top:4px}
+        .pw .acts .dt-btn{min-height:44px}.pw .acts .dt-ok{flex:1}
         /* ملف الوكيل */
         .ag-detail{display:grid;grid-template-columns:330px 1fr;gap:18px;align-items:start}
         @media (max-width:900px){.ag-detail{grid-template-columns:1fr}}
@@ -455,7 +475,7 @@
         .ag-it{font-size:12px;padding:3px 10px;border-radius:8px;border:1px solid #333943;color:#D7DBE1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         /* غرفة الوكلاء */
         .ag-room{display:grid;grid-template-columns:1fr 260px;gap:16px}
-        @media (max-width:900px){.ag-room{grid-template-columns:1fr}.ag-members{display:none}}
+        @media (max-width:900px){.ag-room{grid-template-columns:1fr}.ag-room .ag-members{display:none}}
         .ag-cbox{background:#15181D;border:1px solid #262A31;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;min-height:420px}
         .ag-chead{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #22262D}
         .ag-faces{display:flex}.ag-faces .ag-av{margin-inline-start:-8px;border-width:2px}
@@ -501,7 +521,8 @@
         <div class="ag-box">
           <h3 style="margin: 0; font-size: 17px; font-weight: 700">ينتظر موافقتك <span id="ag-pend-n" class="dt-chip"></span></h3>
           <p style="margin: 0; color: #9AA1AC; font-size: 13px">اللي تعتمده ينتقل لـ Claude Duet ← المهام المقترحة.</p>
-          <div id="ag-pending" style="display: flex; flex-direction: column; gap: 10px"></div>
+          <div id="ag-pf" role="group" aria-label="فلتر اللي ينتظر موافقتك" style="display: flex; flex-wrap: wrap; gap: 6px"></div>
+          <div id="ag-pending"></div>
         </div>
         <div class="ag-box">
           <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
@@ -516,7 +537,7 @@
 
       <div id="ag-roomv" style="display: none" class="ag-room">
         <div class="ag-cbox">
-          <div class="ag-chead"><div class="ag-faces" id="ag-faces"></div><div><b>غرفة الوكلاء</b><div style="font-size:12px;color:#8C939E">اكتب <span class="ag-men">@اسم الوكيل</span> ويرد عليك في تشغيله الجاي</div></div></div>
+          <div class="ag-chead"><div class="ag-faces" id="ag-faces"></div><div><b>غرفة الوكلاء</b><div style="font-size:12px;color:#8C939E">ناده بـ <span class="ag-men">@اسمه</span> ويرد عليك. بدون نداء يمشي على موعده</div></div></div>
           <div class="ag-msgs" id="ag-msgs" aria-live="polite"></div>
           <div class="ag-input">
             <div class="ag-ats" id="ag-ats"></div>
@@ -1795,7 +1816,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   var ST = { active: ['#B8F34A', 'rgba(184,243,74,.12)'], paused: ['#9AA1AC', '#1E2228'], problem: ['#FF8A8A', 'rgba(255,138,138,.12)'] };
   function stChip(a) { var c = ST[a.state] || ST.active; return '<span class="ag-st" style="color:' + c[0] + ';background:' + c[1] + '"><i></i>' + esc(a.state_label) + '</span>'; }
 
-  var agents = [], filter = '', busy = false, view = 'main', detailId = null, detailFilter = 'all', chat = [], lastChat = 0;
+  var agents = [], filter = '', busy = false, view = 'main', detailId = null, detailFilter = 'all', chat = [], lastChat = 0, roomWaiting = false;
   var err = document.getElementById('ag-err');
   function showErr(m) { err.textContent = m || ''; err.style.display = m ? '' : 'none'; }
   function bySlug(s) { return agents.filter(function (a) { return a.slug === s; })[0]; }
@@ -1824,20 +1845,52 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     var T = [['عملاء لقوهم', s.leads, '#7CC4FF'], ['شكاوى', s.complaints, '#C79BFF'], ['مشاكل', s.problems, '#FFB547'], ['مرات التشغيل', s.runs, '#B8F34A']];
     document.getElementById('ag-stats').innerHTML = T.map(function (t) { return '<div class="ag-stat"><span style="font-size:13px;color:#9AA1AC">' + t[0] + '</span><b class="mono" style="color:' + t[2] + '">' + (t[1] || 0) + '</b></div>'; }).join('');
   }
+  var pend = { tasks: [], leads: [] }, pf = 'all', pAll = false, pOpen = {}, KIND = { site: 'موقع', app: 'تطبيق', dash: 'داشبورد' };
+  // يفكّك نص العميل: المكان، المشكلة، وش نقدر نسوي، الأولوية، التنبيهات، وروابط التواصل
+  function parseLead(l) {
+    var nm = String(l.name || ''), m = nm.match(/^(.*?)\s*[(]([^()]+)[)]\s*$/), msg = String(l.message || ''), cut = msg.search(/(?:^|\s)نقدر\s/), notes = String(l.notes || '');
+    var pr = (notes.match(/الأولوية:\s*([^|]+)/) || [])[1] || '';
+    var warn = notes.split('|').map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^(وكيل العملاء|أجنبي$|الأولوية|المصدر)/.test(x); });
+    return { key: 'l' + l.id, type: 'lead', id: l.id, name: m ? m[1] : nm, loc: m ? m[2] : '', kind: KIND[l.kind] || 'موقع', why: (cut > 0 ? msg.slice(0, cut) : msg).trim(), offer: cut > 0 ? msg.slice(cut).trim() : '',
+      hi: /^عالية/.test(pr.trim()), pr: pr.trim(), abroad: /أجنبي/.test(notes), warn: warn, contact: l.contact || '', agent: l.agent, at: l.created_at };
+  }
+  function parseTask(t) { return { key: 't' + t.id, type: 'task', id: t.id, name: t.title, loc: t.project || 'عام', kind: 'مهمة', why: t.reason || '', offer: '', hi: t.priority === 'عالية', pr: t.priority || '', abroad: false, warn: [], contact: '', agent: t.agent, at: t.created_at }; }
+  function contactHtml(c) {
+    var links = [], rest = String(c).replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, function (e) { links.push(['mailto:' + e, e]); return ' '; })
+      .replace(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s|،)]*)?/gi, function (u) { links.push([/^https?:/i.test(u) ? u : 'https://' + u, u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')]); return ' '; });
+    rest = rest.split('|').map(function (x) { return x.replace(/^[\s:،,()-]+|[\s:،,()-]+$/g, ''); }).filter(function (x) { return x && !/^(سناب|انستقرام|إنستقرام|انستا|إيميل|الموقع|موقع|فيسبوك|واتساب)$/.test(x); });
+    return links.map(function (l) { return '<a href="' + esc(l[0]) + '" target="_blank" rel="noopener noreferrer" dir="ltr">' + esc(l[1]) + '</a>'; }).join('') +
+      rest.map(function (x) { return '<span dir="auto">' + esc(x) + '</span>'; }).join('');
+  }
   function renderPending(p) {
-    document.getElementById('ag-pend-n').textContent = p.tasks.length + p.leads.length;
-    var html = p.leads.map(function (l) {
-      return '<div class="ag-item"><div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 260px">' +
-        '<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="dt-chip" style="color:#7CC4FF">عميل محتمل</span><strong>' + esc(l.name) + '</strong><span style="font-size:12px;color:#8C939E">من ' + esc(l.agent) + ' · ' + esc(nice(l.created_at) || '') + '</span></span>' +
-        '<span style="font-size:13.5px;color:#B4BAC4;line-height:1.7">' + esc(l.message) + (l.contact ? ' — <span dir="ltr">' + esc(l.contact) + '</span>' : '') + '</span></div>' +
-        '<span style="display:flex;gap:8px"><button type="button" class="dt-btn dt-ok" data-lead-ok="' + l.id + '">اعتماد</button><button type="button" class="dt-btn dt-no" data-lead-no="' + l.id + '">رفض</button></span></div>';
-    }).join('') + p.tasks.map(function (t) {
-      return '<div class="ag-item"><div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 260px">' +
-        '<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="dt-chip" style="color:#C79BFF">مهمة</span><strong>' + esc(t.title) + '</strong><span style="font-size:12px;color:#8C939E">من ' + esc(t.agent) + ' · ' + esc(t.project || 'عام') + ' · ' + esc(nice(t.created_at) || '') + '</span></span>' +
-        (t.reason ? '<span style="font-size:13.5px;color:#B4BAC4;line-height:1.7">' + esc(t.reason) + '</span>' : '') + '</div>' +
-        '<span style="display:flex;gap:8px"><button type="button" class="dt-btn dt-ok" data-task-ok="' + t.id + '">اعتماد</button><button type="button" class="dt-btn dt-no" data-task-no="' + t.id + '">رفض</button></span></div>';
+    if (p) pend = p;
+    var all = pend.leads.map(parseLead).concat(pend.tasks.map(parseTask));
+    var F = { all: ['الكل', function () { return true; }], hi: ['أولوية عالية', function (x) { return x.hi; }], near: ['الخليج', function (x) { return x.type === 'lead' && !x.abroad; }],
+      far: ['أجنبي', function (x) { return x.abroad; }], task: ['مهام', function (x) { return x.type === 'task'; }] };
+    if (!all.some(F[pf][1])) pf = 'all';
+    document.getElementById('ag-pend-n').textContent = all.length;
+    document.getElementById('ag-pf').innerHTML = all.length < 2 ? '' : Object.keys(F).map(function (k) {
+      var n = all.filter(F[k][1]).length, on = pf === k; if (!n) return '';
+      return '<button type="button" class="dt-btn" data-ag-pf="' + k + '" aria-pressed="' + on + '"' + (on ? ' style="background:var(--accent);border-color:var(--accent);color:#0D0F12;font-weight:600"' : '') + '>' + F[k][0] + ' <span class="mono" style="opacity:.7">' + n + '</span></button>';
     }).join('');
-    document.getElementById('ag-pending').innerHTML = html || '<p style="margin:0;padding:18px;text-align:center;color:#8C939E;background:#15181D;border:1px dashed #333943;border-radius:12px">ما فيه شي ينتظر موافقتك.</p>';
+    var list = all.filter(F[pf][1]).map(function (x, i) { return [x, i]; }).sort(function (a, b) { return (b[0].hi - a[0].hi) || (a[0].abroad - b[0].abroad) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
+    var shown = pAll ? list : list.slice(0, 6);
+    document.getElementById('ag-pending').innerHTML = !all.length ? '<p style="margin:0;padding:18px;text-align:center;color:#8C939E;background:#15181D;border:1px dashed #333943;border-radius:12px">ما فيه شي ينتظر موافقتك.</p>' :
+      '<div class="pw-grid">' + shown.map(function (x) {
+        var long = x.why.length > 110 || x.offer.length > 110;
+        return '<article class="pw' + (x.hi ? ' hi' : '') + (pOpen[x.key] ? ' open' : '') + '">' +
+          '<div class="chips"><span class="dt-chip" style="color:' + (x.type === 'task' ? '#C79BFF' : '#7CC4FF') + '">' + esc(x.kind) + '</span>' +
+            (x.pr ? '<span class="dt-chip" style="' + (x.hi ? 'color:var(--accent);background:rgba(184,243,74,.12)' : '') + '">أولوية ' + esc(x.pr) + '</span>' : '') +
+            '<span style="margin-inline-start:auto;font-size:12px;color:#8C939E">' + esc(x.agent) + ' · ' + esc(nice(x.at) || '') + '</span></div>' +
+          '<div><h4>' + esc(x.name) + '</h4>' + (x.loc ? '<div class="loc">' + esc(x.loc) + '</div>' : '') + '</div>' +
+          (x.why ? '<div><div class="lb">' + (x.type === 'task' ? 'السبب' : 'وضعهم الحين') + '</div><p class="tx">' + esc(x.why) + '</p></div>' : '') +
+          (x.offer ? '<div class="offer"><div class="lb">وش نقدم لهم</div><p class="tx">' + esc(x.offer.replace(/^نقدر\s+/, '')) + '</p></div>' : '') +
+          (long ? '<button type="button" class="ag-link" data-ag-more="' + x.key + '" style="align-self:flex-start">' + (pOpen[x.key] ? 'أقل' : 'اقرأ الكل') + '</button>' : '') +
+          x.warn.map(function (w) { return '<p class="warn">' + esc(w) + '</p>'; }).join('') +
+          (x.contact ? '<div class="ct">' + contactHtml(x.contact) + '</div>' : '') +
+          '<div class="acts"><button type="button" class="dt-btn dt-ok" data-' + x.type + '-ok="' + x.id + '">اعتماد</button><button type="button" class="dt-btn dt-no" data-' + x.type + '-no="' + x.id + '">رفض</button></div></article>';
+      }).join('') + '</div>' +
+      (list.length > 6 ? '<button type="button" class="dt-btn" data-ag-pall style="width:100%;min-height:46px;margin-top:14px">' + (pAll ? 'اعرض أقل' : 'اعرض الباقي (' + (list.length - 6) + ')') + '</button>' : '');
   }
   function renderReports(r) {
     document.getElementById('ag-reports').innerHTML = r.length ? r.map(function (x, i) {
@@ -1916,7 +1969,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     document.getElementById('ag-members').innerHTML = '<b style="font-size:14px;color:#9AA1AC">في الغرفة</b>' + agents.map(function (a) {
       return '<div class="ag-mem" style="--agc:' + esc(a.color) + '">' + av(a, 'sm') + '<div><b style="color:' + esc(a.color) + '">' + esc(a.name) + '</b><small>' + esc(a.title || '') + ' · ' + (a.paused ? 'موقف' : 'الجاي ' + esc(nice(a.next_run_at) || '—')) + '</small></div></div>';
     }).join('');
-    var box2 = document.getElementById('ag-msgs'), atBottom = box2.scrollHeight - box2.scrollTop - box2.clientHeight < 80, html = '', lastDay = '';
+    var box2 = document.getElementById('ag-msgs'), waiting = false, atBottom = box2.scrollHeight - box2.scrollTop - box2.clientHeight < 80, html = '', lastDay = '';
     chat.forEach(function (m, i) {
       var d = new Date(m.created_at), dk = d.toDateString();
       if (dk !== lastDay) { html += '<div class="ag-sys">' + esc(day(d)) + '</div>'; lastDay = dk; }
@@ -1933,10 +1986,12 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
         (m.mentions || []).forEach(function (sl) {
           var replied = chat.slice(i + 1).some(function (x) { return x.kind === 'agent' && x.agent === sl; });
           var a2 = bySlug(sl);
-          if (!replied && a2) html += '<div class="ag-sys">' + esc(a2.name) + (a2.paused ? ' موقف، ما بيرد لين تشغّله' : ' بيرد عليك ' + esc(nice(a2.next_run_at) || 'في تشغيله الجاي')) + '</div>';
+          if (!replied && a2 && (m.fired || []).indexOf(sl) >= 0 && Date.now() - d.getTime() < 12e5) { waiting = true; html += '<div class="ag-sys" style="color:' + esc(a2.color) + '">' + esc(a2.name) + ' وصله نداءك وبيرد بعد شوي…</div>'; }
+          else if (!replied && a2) html += '<div class="ag-sys">' + esc(a2.name) + (a2.paused ? ' موقف، ما بيرد لين تشغّله' : ' بيرد عليك ' + esc(nice(a2.next_run_at) || 'في تشغيله الجاي')) + '</div>';
         });
       }
     });
+    roomWaiting = waiting;
     box2.innerHTML = html || '<div class="ag-sys" style="margin:auto">الغرفة فاضية. أول ما يشتغل الوكلاء بيكتبون هنا، وتقدر تكلمهم الحين.</div>';
     if (atBottom || view === 'room') box2.scrollTop = box2.scrollHeight;
     if (view === 'room') markSeen(); else roomBadge();
@@ -1984,6 +2039,11 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if ((b = e.target.closest('[data-ag-filter]'))) { filter = b.getAttribute('data-ag-filter'); renderCards(); loadReports().catch(function (x) { showErr(x.message); }); return; }
     if ((b = e.target.closest('[data-ag-pause]'))) { act(Auth.request('/api/agents/' + b.getAttribute('data-ag-pause'), { method: 'PATCH', body: { paused: b.getAttribute('data-on') === '1' } })); return; }
     if ((b = e.target.closest('[data-lead-ok]'))) { act(Auth.request('/api/agents/leads/' + b.getAttribute('data-lead-ok') + '/approve', { method: 'POST' })); return; }
+    if ((b = e.target.closest('[data-ag-pf]'))) { pf = b.getAttribute('data-ag-pf'); pAll = false; renderPending(); return; }
+    if (e.target.closest('[data-ag-pall]')) { pAll = !pAll; renderPending(); return; }
+    if ((b = e.target.closest('[data-ag-more]'))) { var mk = b.getAttribute('data-ag-more'); pOpen[mk] = !pOpen[mk]; renderPending(); return; }
+    // الرفض يحذف العميل، فنطلب تأكيد بضغطة ثانية
+    if ((b = e.target.closest('[data-lead-no], [data-task-no]')) && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'متأكد؟'; setTimeout(function () { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'رفض'; } }, 4000); return; }
     if ((b = e.target.closest('[data-lead-no]'))) { act(Auth.request('/api/agents/leads/' + b.getAttribute('data-lead-no') + '/reject', { method: 'POST' })); return; }
     if ((b = e.target.closest('[data-task-ok]'))) { act(Auth.request('/api/agents/tasks/' + b.getAttribute('data-task-ok') + '/approve', { method: 'POST' })); return; }
     if ((b = e.target.closest('[data-task-no]'))) { act(Auth.request('/api/duet/' + b.getAttribute('data-task-no') + '/reject', { method: 'POST' })); return; }
@@ -2002,8 +2062,9 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   var tick = 0;
   setInterval(function () {
     if (document.hidden || box.style.display === 'none') return;
-    if (view === 'room') loadChat().catch(function () {}); else if (++tick % 4 === 0) load();
-  }, 15000);
+    tick++; // أسرع لو فيه وكيل منادى وننتظر رده
+    if (view === 'room') { if (roomWaiting || tick % 3 === 0) loadChat().catch(function () {}); } else if (tick % 12 === 0) load();
+  }, 5000);
 })();
 </script>
 <script>

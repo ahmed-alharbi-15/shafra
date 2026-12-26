@@ -199,6 +199,8 @@ class Agent(Base):
     last_result: Mapped[str] = mapped_column(String(300), default="")
     last_report_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     runs: Mapped[int] = mapped_column(Integer, default=0)
+    room_seen: Mapped[int] = mapped_column(Integer, default=0)  # آخر رسالة قراها في الغرفة
+    room_done: Mapped[int] = mapped_column(Integer, default=0)  # آخر رسالة رد بعد ما قراها
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -214,6 +216,7 @@ class AgentMessage(Base):
     text: Mapped[str] = mapped_column(Text)
     report_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     mentions: Mapped[list] = mapped_column(JSON, default=list)  # slugs الوكلاء المذكورين
+    fired: Mapped[list] = mapped_column(JSON, default=list)  # اللي اشتغلوا على طول بسبب النداء
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 

@@ -35,6 +35,7 @@ def migrate_schema() -> None:
     ob_cols = {c["name"] for c in inspect(engine).get_columns("obligations")}
     req_cols = {c["name"] for c in inspect(engine).get_columns("contact_requests")}
     ag_cols = {c["name"] for c in inspect(engine).get_columns("agents")}
+    msg_cols = {c["name"] for c in inspect(engine).get_columns("agent_messages")}
     with engine.begin() as conn:
         if "assignee2_id" not in task_cols:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN assignee2_id INTEGER"))
@@ -47,9 +48,12 @@ def migrate_schema() -> None:
         if "folder_id" not in task_cols:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN folder_id INTEGER"))
         for col, typ in (("title", "VARCHAR(60) DEFAULT ''"), ("quote", "VARCHAR(300) DEFAULT ''"),
-                         ("traits", "JSON"), ("color", "VARCHAR(9) DEFAULT '#B8F34A'")):
+                         ("traits", "JSON"), ("color", "VARCHAR(9) DEFAULT '#B8F34A'"),
+                         ("room_seen", "INTEGER DEFAULT 0"), ("room_done", "INTEGER DEFAULT 0")):
             if col not in ag_cols:
                 conn.execute(text(f"ALTER TABLE agents ADD COLUMN {col} {typ}"))
+        if "fired" not in msg_cols:
+            conn.execute(text("ALTER TABLE agent_messages ADD COLUMN fired JSON"))
         if "agent" not in req_cols:
             conn.execute(text("ALTER TABLE contact_requests ADD COLUMN agent VARCHAR(40) DEFAULT ''"))
         if "currency" not in ob_cols:  # الالتزامات القديمة انكتبت بالريال
