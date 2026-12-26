@@ -174,7 +174,44 @@ class ContactRequest(Base):
     status: Mapped[str] = mapped_column(String(20), default="new")  # new | contacted | negotiating | accepted | rejected | task
     notes: Mapped[str] = mapped_column(Text, default="")
     task_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    agent: Mapped[str] = mapped_column(String(40), default="")  # الوكيل اللي لقى العميل (فاضي = من صفحة تواصل)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Agent(Base):
+    """وكيل Claude يشتغل بجدول ويرفع تقارير للداشبورد — الأونرز بس يشوفونه"""
+
+    __tablename__ = "agents"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slug: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    job: Mapped[str] = mapped_column(String(300), default="")
+    schedule: Mapped[str] = mapped_column(String(120), default="")  # نص يطلع في الكرت
+    run_hours: Mapped[list] = mapped_column(JSON, default=list)  # ساعات التشغيل بتوقيت الرياض
+    paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_status: Mapped[str] = mapped_column(String(12), default="")  # ok | problem | error
+    last_result: Mapped[str] = mapped_column(String(300), default="")
+    last_report_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    runs: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentRun(Base):
+    """سجل كل تشغيل للوكيل — منه تنحسب أرقام الأسبوع"""
+
+    __tablename__ = "agent_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    agent_id: Mapped[int] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(12), default="ok")
+    result: Mapped[str] = mapped_column(String(300), default="")
+    report_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    leads: Mapped[int] = mapped_column(Integer, default=0)
+    complaints: Mapped[int] = mapped_column(Integer, default=0)
+    problems: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
 class TaskComment(Base):

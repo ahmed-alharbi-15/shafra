@@ -130,6 +130,7 @@
       <button type="button" role="tab" class="acc-tab" data-acc-tab="overview" id="overview-tab">نظرة عامة</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="requests-admin" id="requests-tab">طلبات العملاء</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="income-admin" id="income-tab">الحسابات والدخل</button>
+      <button type="button" role="tab" class="acc-tab" data-acc-tab="agents-admin" id="agents-tab">الوكلاء</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="duet-admin" id="duet-tab">Claude Duet</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="obligations-admin" id="obligations-tab">الالتزامات</button>
       <button type="button" role="tab" class="acc-tab" data-acc-tab="works-admin" id="works-tab">الأعمال المعروضة</button>
@@ -404,6 +405,53 @@
       </form>
       <div id="ob-groups" style="display: flex; flex-direction: column; gap: 28px"></div>
       <p id="ob-empty" style="display: none; margin: 0; padding: 36px 20px; text-align: center; color: #9AA1AC; background: #15181D; border: 1px dashed #333943; border-radius: 16px">ما فيه التزامات للحين. أضف أول التزام من الفورم فوق.</p>
+    </section>
+    <section id="agents-admin" aria-labelledby="agents-h" style="display: flex; flex-direction: column; gap: 22px">
+      <style>
+        .ag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+        .ag-card{display:flex;flex-direction:column;gap:12px;padding:18px;background:#15181D;border:1px solid #262A31;border-radius:16px}
+        .ag-card[data-state="problem"]{border-color:#5A2E33}
+        .ag-card[data-state="paused"]{opacity:.75}
+        .ag-av{width:44px;height:44px;flex:none;border-radius:12px;background:#171C12;border:1px solid #3A4A1C;color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:19px}
+        .ag-st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:99px}
+        .ag-st i{width:8px;height:8px;border-radius:50%;background:currentColor}
+        .ag-row{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#9AA1AC}
+        .ag-row b{color:#E4E7EB;font-weight:500;text-align:left}
+        .ag-res{margin:0;padding:10px 12px;border-radius:10px;background:#0F1215;color:#D7DBE1;font-size:13.5px;line-height:1.7}
+        .ag-stat{display:flex;flex-direction:column;gap:6px;padding:16px 18px;background:#15181D;border:1px solid #262A31;border-radius:14px}
+        .ag-stat b{font-size:28px;font-weight:600}
+        .ag-box{display:flex;flex-direction:column;gap:12px}
+        .ag-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:#15181D;border:1px solid #262A31;border-radius:12px}
+        .ag-link{background:none;border:0;padding:0;color:#9EC5FF;font-family:inherit;font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+      </style>
+      <div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <p style="margin: 0; color: var(--accent); font-size: 13px; font-weight: 500"><span class="mono">//</span> الفريق الآلي</p>
+          <h2 id="agents-h" style="margin: 0; font-size: 22px; font-weight: 700">الوكلاء</h2>
+          <p style="margin: 0; color: #9AA1AC; font-size: 14px">وكلاء Claude يشتغلون بجدول. كل اللي يرفعونه ينتظر موافقتك قبل ما ينزل.</p>
+        </div>
+        <button type="button" class="dt-btn" id="ag-refresh">تحديث</button>
+      </div>
+      <p id="ag-err" role="alert" style="display: none; margin: 0; color: #FFB547; font-size: 14px"></p>
+      <div id="ag-cards" class="ag-grid"></div>
+
+      <div class="ag-box">
+        <h3 style="margin: 0; font-size: 17px; font-weight: 700">أرقام هالأسبوع</h3>
+        <div id="ag-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px"></div>
+      </div>
+
+      <div class="ag-box">
+        <h3 style="margin: 0; font-size: 17px; font-weight: 700">ينتظر موافقتك <span id="ag-pend-n" class="dt-chip"></span></h3>
+        <div id="ag-pending" style="display: flex; flex-direction: column; gap: 10px"></div>
+      </div>
+
+      <div class="ag-box">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+          <h3 style="margin: 0; font-size: 17px; font-weight: 700">سجل التقارير</h3>
+          <div id="ag-filter" role="group" aria-label="فلتر حسب الوكيل" style="display: flex; flex-wrap: wrap; gap: 6px"></div>
+        </div>
+        <div id="ag-reports" style="display: flex; flex-direction: column; background: #15181D; border: 1px solid #262A31; border-radius: 14px; overflow: hidden"></div>
+      </div>
     </section>
     <section id="duet-admin" aria-labelledby="duet-h" style="display: flex; flex-direction: column; gap: 18px">
       <style>
@@ -1467,6 +1515,9 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
       '</div>';
   }
   function openReader(id) { var r = byId(id); if (!r) return; rpOpen = id; fillReader(r); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+  // قسم الوكلاء يفتح التقرير من هنا (لو التقرير جديد نحدّث القائمة أول)
+  window.openDuetReport = function (id) { id = Number(id); if (byId(id)) { openReader(id); return; } load().then(function () { openReader(id); }); };
+  window.reloadDuet = function () { return load(); };
   dlg.addEventListener('close', function () { rpOpen = null; });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   document.getElementById('dt-list-report').addEventListener('click', function (e) { var c = e.target.closest('[data-rp]'); if (c) openReader(c.dataset.rp); });
@@ -1623,16 +1674,114 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
 <script src="js/transition.js"></script>
 <script src="js/loading.js"></script>
 <script>
+/* الوكلاء — وكلاء Claude بأسمائهم: حالتهم، آخر تشغيل، تقاريرهم، واللي ينتظر موافقتك (الأونرز بس) */
+(function () {
+  var box = document.getElementById('agents-admin');
+  var me = Auth.current();
+  if (!box || !me || !Auth.can('useDuet', me)) return;
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  function hour(d) { var h = d.getHours(), m = d.getMinutes(); var p = h < 12 ? (h < 5 ? 'الفجر' : 'الصبح') : h < 15 ? 'الظهر' : h < 18 ? 'العصر' : h < 20 ? 'المغرب' : 'الليل'; var h12 = h % 12 || 12; return h12 + (m ? ':' + String(m).padStart(2, '0') : '') + ' ' + p; }
+  function day(d) { var t = new Date(); t.setHours(0, 0, 0, 0); var x = new Date(d); x.setHours(0, 0, 0, 0); var diff = Math.round((x - t) / 864e5);
+    return diff === 0 ? 'اليوم' : diff === -1 ? 'أمس' : diff === 1 ? 'بكرة' : (diff > -7 && diff < 7 ? DAYS[x.getDay()] : x.getDate() + '/' + (x.getMonth() + 1)); }
+  function nice(v) { if (!v) return null; var d = new Date(v); if (isNaN(d)) return null; return day(d) + ' ' + hour(d); }
+  var ST = { active: ['#B8F34A', 'rgba(184,243,74,.12)'], paused: ['#9AA1AC', '#1E2228'], problem: ['#FF8A8A', 'rgba(255,138,138,.12)'] };
+  var agents = [], filter = '', busy = false;
+  var err = document.getElementById('ag-err');
+  function showErr(m) { err.textContent = m || ''; err.style.display = m ? '' : 'none'; }
+
+  function renderCards() {
+    document.getElementById('ag-cards').innerHTML = agents.map(function (a) {
+      var c = ST[a.state] || ST.active, last = nice(a.last_run_at), next = nice(a.next_run_at);
+      return '<article class="ag-card" data-state="' + a.state + '">' +
+        '<div style="display:flex;gap:12px;align-items:flex-start">' +
+          '<span class="ag-av" aria-hidden="true">' + esc((a.name || '؟').charAt(0)) + '</span>' +
+          '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong style="font-size:18px">' + esc(a.name) + '</strong>' +
+            '<span class="ag-st" style="color:' + c[0] + ';background:' + c[1] + '"><i></i>' + esc(a.state_label) + '</span></div>' +
+            '<span style="font-size:13.5px;color:#B4BAC4;line-height:1.7">' + esc(a.job) + '</span>' +
+          '</div></div>' +
+        '<div style="display:flex;flex-direction:column;gap:6px">' +
+          '<div class="ag-row"><span>آخر تشغيل</span><b>' + (last ? 'آخر مرة ' + last : 'ما اشتغل للحين') + '</b></div>' +
+          '<div class="ag-row"><span>التشغيل الجاي</span><b>' + (a.paused ? 'موقف' : (next || '—')) + '</b></div>' +
+          '<div class="ag-row"><span>الجدول</span><b>' + esc(a.schedule || '—') + '</b></div>' +
+        '</div>' +
+        '<p class="ag-res">' + (a.last_result ? esc(a.last_result) : '<span style="color:#8C939E">ما فيه نتيجة للحين</span>') + '</p>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:auto">' +
+          (a.last_report_id ? '<button type="button" class="ag-link" data-ag-report="' + a.last_report_id + '">افتح التقرير ←</button>' : '<span></span>') +
+          '<button type="button" class="dt-btn" data-ag-pause="' + a.id + '" data-on="' + (a.paused ? '0' : '1') + '">' + (a.paused ? 'شغّله' : 'أوقفه') + '</button>' +
+        '</div></article>';
+    }).join('');
+    document.getElementById('ag-filter').innerHTML = [{ slug: '', name: 'الكل' }].concat(agents).map(function (a) {
+      var on = filter === a.slug;
+      return '<button type="button" class="dt-btn" data-ag-filter="' + esc(a.slug) + '" aria-pressed="' + on + '" style="min-height:36px' + (on ? ';background:var(--accent);border-color:var(--accent);color:#0D0F12;font-weight:600' : '') + '">' + esc(a.name) + '</button>';
+    }).join('');
+  }
+  function renderStats(s) {
+    var T = [['عملاء لقوهم', s.leads, '#7CC4FF'], ['شكاوى', s.complaints, '#FFB547'], ['مشاكل', s.problems, '#FF8A8A'], ['مرات التشغيل', s.runs, '#B8F34A']];
+    document.getElementById('ag-stats').innerHTML = T.map(function (t) { return '<div class="ag-stat"><span style="font-size:13px;color:#9AA1AC">' + t[0] + '</span><b class="mono" style="color:' + t[2] + '">' + (t[1] || 0) + '</b></div>'; }).join('');
+  }
+  function renderPending(p) {
+    var n = p.tasks.length + p.leads.length;
+    document.getElementById('ag-pend-n').textContent = n;
+    var html = p.leads.map(function (l) {
+      return '<div class="ag-item"><div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 260px">' +
+        '<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="dt-chip" style="color:#7CC4FF">عميل محتمل</span><strong>' + esc(l.name) + '</strong><span style="font-size:12px;color:#8C939E">من ' + esc(l.agent) + ' · ' + esc(nice(l.created_at) || '') + '</span></span>' +
+        '<span style="font-size:13.5px;color:#B4BAC4;line-height:1.7">' + esc(l.message) + (l.contact ? ' — <span dir="ltr">' + esc(l.contact) + '</span>' : '') + '</span></div>' +
+        '<span style="display:flex;gap:8px"><button type="button" class="dt-btn dt-ok" data-lead-ok="' + l.id + '">اعتماد</button><button type="button" class="dt-btn dt-no" data-lead-no="' + l.id + '">رفض</button></span></div>';
+    }).join('') + p.tasks.map(function (t) {
+      return '<div class="ag-item"><div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 260px">' +
+        '<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="dt-chip" style="color:#C79BFF">مهمة</span><strong>' + esc(t.title) + '</strong><span style="font-size:12px;color:#8C939E">من ' + esc(t.agent) + ' · ' + esc(t.project || 'عام') + ' · ' + esc(nice(t.created_at) || '') + '</span></span>' +
+        (t.reason ? '<span style="font-size:13.5px;color:#B4BAC4;line-height:1.7">' + esc(t.reason) + '</span>' : '') + '</div>' +
+        '<span style="display:flex;gap:8px"><button type="button" class="dt-btn dt-ok" data-task-ok="' + t.id + '">اعتماد</button><button type="button" class="dt-btn dt-no" data-task-no="' + t.id + '">رفض</button></span></div>';
+    }).join('');
+    document.getElementById('ag-pending').innerHTML = html || '<p style="margin:0;padding:18px;text-align:center;color:#8C939E;background:#15181D;border:1px dashed #333943;border-radius:12px">ما فيه شي ينتظر موافقتك.</p>';
+  }
+  function renderReports(r) {
+    document.getElementById('ag-reports').innerHTML = r.length ? r.map(function (x, i) {
+      return '<button type="button" data-ag-report="' + x.id + '" style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;padding:10px 16px;border:0;' + (i ? 'border-top:1px solid #22262D;' : '') + 'background:transparent;color:#F2F3F5;font-family:inherit;text-align:right;cursor:pointer">' +
+        '<span style="display:flex;gap:10px;align-items:center;min-width:0"><span class="dt-chip" style="flex:none">' + esc(x.agent) + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px">' + esc(x.title) + '</span>' + (x.done ? '<span style="color:#4ADE80;font-size:12px;flex:none">✓ تم التنفيذ</span>' : '') + '</span>' +
+        '<span style="flex:none;font-size:12.5px;color:#8C939E">' + esc(nice(x.created_at) || '') + '</span></button>';
+    }).join('') : '<p style="margin:0;padding:22px;text-align:center;color:#8C939E">ما فيه تقارير' + (filter ? ' من هذا الوكيل' : ' من الوكلاء') + ' للحين.</p>';
+  }
+  function loadReports() { return Auth.request('/api/agents/reports' + (filter ? '?agent=' + encodeURIComponent(filter) : '')).then(renderReports); }
+  function load() {
+    showErr('');
+    return Promise.all([
+      Auth.request('/api/agents').then(function (r) { agents = r || []; renderCards(); }),
+      Auth.request('/api/agents/stats').then(renderStats),
+      Auth.request('/api/agents/pending').then(renderPending),
+      loadReports()
+    ]).catch(function (e) { showErr(e.message || 'ما قدرنا نجيب بيانات الوكلاء.'); });
+  }
+  function act(p) { if (busy) return; busy = true; p.then(function () { if (window.reloadDuet) window.reloadDuet(); return load(); }).catch(function (e) { showErr(e.message); }).then(function () { busy = false; }); }
+  box.addEventListener('click', function (e) {
+    var b;
+    if ((b = e.target.closest('[data-ag-report]'))) { if (window.openDuetReport) window.openDuetReport(b.getAttribute('data-ag-report')); return; }
+    if ((b = e.target.closest('[data-ag-filter]'))) { filter = b.getAttribute('data-ag-filter'); renderCards(); loadReports().catch(function (x) { showErr(x.message); }); return; }
+    if ((b = e.target.closest('[data-ag-pause]'))) { act(Auth.request('/api/agents/' + b.getAttribute('data-ag-pause'), { method: 'PATCH', body: { paused: b.getAttribute('data-on') === '1' } })); return; }
+    if ((b = e.target.closest('[data-lead-ok]'))) { act(Auth.request('/api/agents/leads/' + b.getAttribute('data-lead-ok') + '/approve', { method: 'POST' })); return; }
+    if ((b = e.target.closest('[data-lead-no]'))) { act(Auth.request('/api/agents/leads/' + b.getAttribute('data-lead-no') + '/reject', { method: 'POST' })); return; }
+    if ((b = e.target.closest('[data-task-ok]'))) { act(Auth.request('/api/duet/' + b.getAttribute('data-task-ok') + '/approve', { method: 'POST' })); return; }
+    if ((b = e.target.closest('[data-task-no]'))) { act(Auth.request('/api/duet/' + b.getAttribute('data-task-no') + '/reject', { method: 'POST' })); return; }
+    if (e.target.closest('#ag-refresh')) load();
+  });
+  var R = typeof Auth.ready === 'function' ? Auth.ready() : Promise.resolve();
+  R.then(load);
+  setInterval(function () { if (!document.hidden && box.style.display !== 'none') load(); }, 60000);
+})();
+</script>
+<script>
 /* أقسام الإدارة: قسم واحد يظهر كل مرة (الرابط #requests-admin الخ يفتح القسم المطلوب) */
 (function () {
-  var IDS = ['overview', 'income-admin', 'requests-admin', 'obligations-admin', 'duet-admin', 'works-admin', 'activity-admin'];
+  var IDS = ['overview', 'income-admin', 'requests-admin', 'obligations-admin', 'agents-admin', 'duet-admin', 'works-admin', 'activity-admin'];
   var lite = !(Auth.current() && Auth.can('viewAccounts', Auth.current()));
   if (lite) { // موظف/مشرف: قسم الطلبات بس
     IDS = ['requests-admin'];
     document.querySelectorAll('[data-acc-tab]').forEach(function (t) { if (t.getAttribute('data-acc-tab') !== 'requests-admin') t.style.display = 'none'; });
     document.querySelectorAll('.acc-tabs').forEach(function (t) { t.style.display = 'none'; });
     var g = document.querySelectorAll('[data-portal-sidebar] nav p'); if (g[1]) g[1].textContent = 'العملاء';
-    ['overview', 'income-admin', 'obligations-admin', 'duet-admin', 'works-admin', 'activity-admin'].forEach(function (i) { var el = document.getElementById(i); if (el) el.remove(); });
+    ['overview', 'income-admin', 'obligations-admin', 'agents-admin', 'duet-admin', 'works-admin', 'activity-admin'].forEach(function (i) { var el = document.getElementById(i); if (el) el.remove(); });
   }
   if (!(Auth.current() && Auth.can('viewObligations', Auth.current()))) { // الالتزامات للأونر بس
     IDS = IDS.filter(function (i) { return i !== 'obligations-admin'; });
@@ -1640,9 +1789,10 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     var ob = document.getElementById('obligations-admin'); if (ob) ob.remove();
   }
   if (!(Auth.current() && Auth.can('useDuet', Auth.current()))) { // Claude Duet للأونرز بس
-    IDS = IDS.filter(function (i) { return i !== 'duet-admin'; });
-    document.querySelectorAll('[data-acc-tab="duet-admin"]').forEach(function (t) { t.remove(); });
+    IDS = IDS.filter(function (i) { return i !== 'duet-admin' && i !== 'agents-admin'; });
+    document.querySelectorAll('[data-acc-tab="duet-admin"], [data-acc-tab="agents-admin"]').forEach(function (t) { t.remove(); });
     var du = document.getElementById('duet-admin'); if (du) du.remove();
+    var ag = document.getElementById('agents-admin'); if (ag) ag.remove();
   }
   var tabs = document.querySelectorAll('[data-acc-tab]');
   var nav = document.querySelectorAll('a[data-acc-tab]');

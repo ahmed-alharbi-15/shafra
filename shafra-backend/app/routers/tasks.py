@@ -1,12 +1,12 @@
 import re
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
 from ..config import get_settings, send_mail
-from ..models import STAFF, TaskFolder, ActivityLog, ContactRequest, DuetItem, Income, Obligation, Task, TaskComment, TaskItem, User
+from ..models import STAFF, TaskFolder, ActivityLog, Agent, AgentRun, ContactRequest, DuetItem, Income, Obligation, Task, TaskComment, TaskItem, User
 from ..schemas import CommentIn, CommentOut, DuetGenerate, DuetOut, DuetPatch, FolderIn, FolderOut, ItemIn, ItemPatch, TaskCreate, TaskOut, TaskPatch
 from ..security import can, require, require_staff
 from ..serializers import log_activity, refresh_completion, task_out
@@ -617,6 +617,183 @@ def duet_delete(item_id: int, _: User = Depends(require("useDuet")), db: Session
 
 
 # ======================================================================
+# الوكلاء: وكلاء Claude يشتغلون بجدول، كل واحد باسمه، ويرفعون تقارير وعملاء ومهام تنتظر موافقة الأونر
+# ======================================================================
+from datetime import timedelta as _td
+from zoneinfo import ZoneInfo as _Zone
+
+from ..database import SessionLocal
+
+_RIYADH = _Zone("Asia/Riyadh")
+AGENT_SEEDS = [
+    {"slug": "nazer", "name": "ناظر", "job": "يتابع داشبورد شفرة ويرد على طلباتك في Claude Duet (تقارير، مهام مقترحة، مسودات إيميل).",
+     "schedule": "٤ مرات باليوم: ٨:٤٢ص، ١٢:٤٢ظ، ٤:٤٢م، ٨:٤٢م", "run_hours": ["8:42", "12:42", "16:42", "20:42"]},
+    {"slug": "sayyad", "name": "صيّاد", "job": "يدور عملاء محتملين لشفرة: محلات وشركات تحتاج موقع أو تطبيق أو داشبورد.",
+     "schedule": "مرة باليوم: ٩:٤٧ الصبح", "run_hours": ["9:47"]},
+    {"slug": "hares", "name": "حارس", "job": "يفحص موقع شفرة وموقع سفرة والسيرفر، ويطلّع الأخطاء والروابط الخربانة والبطء.",
+     "schedule": "مرة باليوم: ١:٥٢ الظهر", "run_hours": ["13:52"]},
+    {"slug": "sameh", "name": "سامع", "job": "يتابع رسائل العملاء والإيميلات الواردة، ويطلّع الشكاوى ويلخصها.",
+     "schedule": "مرتين باليوم: ١٠:٥٣ الصبح و٨:٥٣ الليل", "run_hours": ["10:53", "20:53"]},
+]
+
+
+def seed_agents() -> None:
+    with SessionLocal() as db:
+        have = {a.slug for a in db.scalars(select(Agent)).all()}
+        for d in AGENT_SEEDS:
+            if d["slug"] not in have:
+                db.add(Agent(**d))
+        db.commit()
+
+
+def _norm(x: str) -> str:
+    return re.sub(r"[\u064B-\u0652\u0640]", "", str(x or "")).replace("ّ", "").strip().lower()
+
+
+def _find_agent(db: Session, key) -> Agent | None:
+    if not key:
+        return None
+    k = _norm(key)
+    for a in db.scalars(select(Agent)).all():
+        if k in (_norm(a.slug), _norm(a.name)):
+            return a
+    return None
+
+
+def _agent_or_error(db: Session, key) -> Agent:
+    a = _find_agent(db, key)
+    if a is None:
+        names = "، ".join(f"{x.name} ({x.slug})" for x in db.scalars(select(Agent)).all())
+        raise ValueError(f"ما فيه وكيل بهذا الاسم. الوكلاء: {names}")
+    return a
+
+
+def _next_run(a: Agent) -> _dt | None:
+    hours = []
+    for h in a.run_hours or []:  # "9:47" أو 9 — بتوقيت الرياض
+        try:
+            hh, _, mm = str(h).partition(":")
+            hours.append((int(hh) % 24, int(mm or 0) % 60))
+        except ValueError:
+            continue
+    hours.sort()
+    if not hours or a.paused:
+        return None
+    now = _dt.now(_RIYADH)
+    for add in range(0, 2):
+        day = (now + _td(days=add)).date()
+        for h, m in hours:
+            t = _dt(day.year, day.month, day.day, h, m, tzinfo=_RIYADH)
+            if t > now:
+                return t
+    return None
+
+
+def _agent_state(a: Agent) -> tuple[str, str]:
+    """(الحالة، سببها): active | paused | problem"""
+    if a.paused:
+        return "paused", "موقف"
+    if a.last_status in ("problem", "error"):
+        return "problem", "فيه مشكلة"
+    hours = a.run_hours or []
+    if a.last_run_at and hours:
+        gap = 24 / max(1, len(hours))
+        last = a.last_run_at if a.last_run_at.tzinfo else a.last_run_at.replace(tzinfo=_tz.utc)
+        if _dt.now(_tz.utc) - last > _td(hours=gap * 2 + 2):
+            return "problem", "ما اشتغل في وقته"
+    return "active", "شغال"
+
+
+def _agent_out(a: Agent) -> dict:
+    st, label = _agent_state(a)
+    nxt = _next_run(a)
+    return {"id": a.id, "slug": a.slug, "name": a.name, "job": a.job, "schedule": a.schedule, "paused": a.paused,
+            "state": st, "state_label": label, "last_run_at": a.last_run_at, "next_run_at": nxt,
+            "last_status": a.last_status, "last_result": a.last_result, "last_report_id": a.last_report_id, "runs": a.runs}
+
+
+def _agent_names(db: Session) -> list[str]:
+    return [a.name for a in db.scalars(select(Agent)).all()]
+
+
+agents_router = APIRouter(prefix="/api/agents", tags=["Agents"])
+
+
+@agents_router.get("")
+def agents_list(_: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    return [_agent_out(a) for a in db.scalars(select(Agent).order_by(Agent.id)).all()]
+
+
+@agents_router.patch("/{agent_id}")
+def agents_patch(agent_id: int, data: dict = Body(...), user: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    a = db.get(Agent, agent_id)
+    if not a:
+        raise HTTPException(status_code=404, detail="الوكيل غير موجود.")
+    if "paused" in data:
+        a.paused = bool(data["paused"])
+        log_activity(db, user, "إيقاف وكيل" if a.paused else "تشغيل وكيل", a.name)
+    if str(data.get("name") or "").strip():
+        a.name = str(data["name"]).strip()[:60]
+    if data.get("job") is not None:
+        a.job = str(data["job"]).strip()[:300]
+    db.commit()
+    return _agent_out(a)
+
+
+@agents_router.get("/reports")
+def agents_reports(agent: str | None = None, _: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    names = _agent_names(db)
+    if agent:
+        a = _find_agent(db, agent)
+        names = [a.name] if a else []
+    rows = db.scalars(select(DuetItem).where(DuetItem.kind == "report", DuetItem.created_by.in_(names or ["-"]))
+                      .order_by(DuetItem.created_at.desc()).limit(200)).all()
+    return [{"id": r.id, "title": r.title, "agent": r.created_by, "created_at": r.created_at, "done": bool((r.meta or {}).get("done"))} for r in rows]
+
+
+@agents_router.get("/pending")
+def agents_pending(_: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    names = _agent_names(db)
+    tasks = db.scalars(select(DuetItem).where(DuetItem.kind == "task", DuetItem.status == "pending", DuetItem.created_by.in_(names or ["-"]))
+                       .order_by(DuetItem.created_at.desc())).all()
+    leads = db.scalars(select(ContactRequest).where(ContactRequest.status == "suggested").order_by(ContactRequest.created_at.desc())).all()
+    return {"tasks": [{"id": t.id, "title": t.title, "reason": t.body, "agent": t.created_by, "project": (t.meta or {}).get("project"),
+                       "priority": (t.meta or {}).get("priority"), "created_at": t.created_at} for t in tasks],
+            "leads": [{"id": r.id, "name": r.name, "kind": r.kind, "message": r.message, "contact": r.contact, "notes": r.notes,
+                       "agent": r.agent, "created_at": r.created_at} for r in leads]}
+
+
+@agents_router.post("/leads/{lead_id}/approve")
+def agents_lead_approve(lead_id: int, user: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    r = db.get(ContactRequest, lead_id)
+    if not r or r.status != "suggested":
+        raise HTTPException(status_code=404, detail="العميل غير موجود أو انحسم أمره.")
+    r.status = "new"
+    log_activity(db, user, "اعتماد عميل من وكيل", f"{r.name} ({r.agent})"[:300])
+    db.commit()
+    return {"ok": True}
+
+
+@agents_router.post("/leads/{lead_id}/reject", status_code=204)
+def agents_lead_reject(lead_id: int, user: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    r = db.get(ContactRequest, lead_id)
+    if not r or r.status != "suggested":
+        raise HTTPException(status_code=404, detail="العميل غير موجود أو انحسم أمره.")
+    log_activity(db, user, "رفض عميل من وكيل", f"{r.name} ({r.agent})"[:300])
+    db.delete(r)
+    db.commit()
+
+
+@agents_router.get("/stats")
+def agents_stats(_: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    since = _dt.now(_tz.utc) - _td(days=7)
+    runs = db.scalars(select(AgentRun).where(AgentRun.created_at >= since)).all()
+    leads = db.scalars(select(ContactRequest).where(ContactRequest.agent != "", ContactRequest.created_at >= since)).all()
+    return {"leads": len(leads), "complaints": sum(r.complaints or 0 for r in runs), "problems": sum(r.problems or 0 for r in runs),
+            "runs": len(runs)}
+
+
+# ======================================================================
 # Claude connector (MCP) — يربط Claude بالداشبورد بدون مفتاح API ولا تكلفة إضافية.
 # claude.ai > Settings > Connectors > Add custom connector، والرابط: <السيرفر>/mcp/<MCP_SECRET>
 # Streamable HTTP بدون حالة: كل طلب JSON-RPC يرجع رده JSON مباشرة.
@@ -644,33 +821,41 @@ _TASK_PROPS = {
     "client": {"type": "string", "description": "اسم الشركة أو المحل اللي تخصه المهمة (نفس الاسم بالضبط لكل مهام نفس الجهة، عشان تنجمع في مجلد واحد)"},
     "url": {"type": ["string", "null"], "description": "رابط موقع العميل أو المشروع (اختياري)"},
 }
+_AGENT = {"type": "string", "description": "اسمك كوكيل (مثل: صيّاد). اللي ترفعه ينكتب باسمك ويطلع في قسم الوكلاء"}
 MCP_TOOLS = [
+    {"name": "whoami", "description": "اعرف نفسك: اسمك كوكيل في شفرة، شغلتك، جدولك، وهل أنت موقف. نادها أول كل تشغيل باسمك، ولو paused=true وقف ولا تسوي شي.",
+     "inputSchema": {"type": "object", "required": ["agent"], "properties": {"agent": _AGENT}}},
+    {"name": "agent_checkin", "description": "سجّل نهاية تشغيلك عشان يطلع في كرتك بقسم الوكلاء: الحالة، نتيجة قصيرة (مثل «لقى ٢ مشاكل» أو «ما فيه جديد»)، رقم التقرير لو كتبت تقرير، والأعداد.",
+     "inputSchema": {"type": "object", "required": ["agent", "status", "result"], "properties": {
+         "agent": _AGENT, "status": {"type": "string", "enum": ["ok", "problem", "error"], "description": "ok = تمام، problem = لقيت مشاكل تحتاج انتباه، error = ما قدرت أكمل شغلي"},
+         "result": {"type": "string", "description": "سطر واحد قصير"}, "report_id": {"type": ["integer", "null"]},
+         "leads": {"type": "integer", "default": 0}, "complaints": {"type": "integer", "default": 0}, "problems": {"type": "integer", "default": 0}}}},
     {"name": "get_overview", "description": "ملخص الداشبورد: المهام، الفريق، طلبات العملاء، الدخل، الالتزامات، آخر النشاط، وآخر الإيميلات الواردة. اقرأه قبل ما ترد على أي طلب.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "list_requests", "description": "الطلبات اللي كتبها الأونرز في قسم Claude Duet وتنتظر رد (تقرير، مهام مقترحة، إيميل).",
      "inputSchema": {"type": "object", "properties": {"include_done": {"type": "boolean", "default": False}}}},
     {"name": "answer_request", "description": "يكتب ردك على طلب من الداشبورد. عبّ report لطلب تقرير، أو tasks لطلب مهام (تنزل بانتظار موافقة الأونر)، أو email لطلب إيميل (مسودة، ما تنرسل إلا بموافقة).",
      "inputSchema": {"type": "object", "required": ["request_id"], "properties": {
-         "request_id": {"type": "integer"},
+         "request_id": {"type": "integer"}, "agent": _AGENT,
          "report": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}, "url": {"type": ["string", "null"], "description": "رابط الموقع (اختياري)"}, "links": {"type": "array", "description": "روابط إضافية للتقرير (مصادر، متجر التطبيقات، حسابات التواصل...)", "items": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string"}, "label": {"type": "string", "description": "اسم قصير للرابط مثل: App Store"}}}}}},
          "tasks": {"type": "array", "items": {"type": "object", "required": ["title"], "properties": _TASK_PROPS}},
          "email": {"type": "object", "properties": {"title": {"type": "string"}, "summary": {"type": "string"}, "subject": {"type": "string"}, "body": {"type": "string"}, "to": {"type": "string"}}},
      }}},
     {"name": "add_report", "description": "يضيف تقرير مباشرة في قسم التقارير في Claude Duet (بدون طلب من الداشبورد)، مع رابط الموقع لو فيه.",
      "inputSchema": {"type": "object", "required": ["title", "body"], "properties": {
-         "title": {"type": "string"}, "body": {"type": "string"},
+         "agent": _AGENT, "title": {"type": "string"}, "body": {"type": "string"},
          "url": {"type": ["string", "null"], "description": "رابط الموقع (اختياري)"}, "links": {"type": "array", "description": "روابط إضافية للتقرير (مصادر، متجر التطبيقات، حسابات التواصل...)", "items": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string"}, "label": {"type": "string", "description": "اسم قصير للرابط مثل: App Store"}}}}}}},
     {"name": "add_report_links", "description": "يضيف روابط لتقرير موجود في قسم التقارير (ما يحذف الروابط القديمة).",
      "inputSchema": {"type": "object", "required": ["report_id", "links"], "properties": {"report_id": {"type": "integer"}, "links": {"type": "array", "description": "روابط إضافية للتقرير (مصادر، متجر التطبيقات، حسابات التواصل...)", "items": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string"}, "label": {"type": "string", "description": "اسم قصير للرابط مثل: App Store"}}}}}}},
     {"name": "list_tasks", "description": "مهام الفريق.",
      "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "enum": ["open", "done", "all"], "default": "open"}}}},
     {"name": "add_task", "description": "يضيف مهمة. افتراضيًا تنزل في «المهام المقترحة» بانتظار موافقة الأونر؛ direct=true تنزل للموظفين على طول (استخدمه بس لو الأونر طلب كذا صراحة).",
-     "inputSchema": {"type": "object", "required": ["title"], "properties": {**_TASK_PROPS, "direct": {"type": "boolean", "default": False}}}},
+     "inputSchema": {"type": "object", "required": ["title"], "properties": {**_TASK_PROPS, "agent": _AGENT, "direct": {"type": "boolean", "default": False}}}},
     {"name": "list_client_requests", "description": "طلبات العملاء (من صفحة تواصل أو اللي انضافت كعملاء محتملين).",
      "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "enum": sorted(REQUEST_STATUSES)}}}},
-    {"name": "add_client_lead", "description": "يضيف عميل محتمل لطلبات العملاء.",
+    {"name": "add_client_lead", "description": "يضيف عميل محتمل. لو أرسلت agent ينزل في «ينتظر موافقتك» بقسم الوكلاء لين يعتمده الأونر.",
      "inputSchema": {"type": "object", "required": ["name", "message"], "properties": {
-         "name": {"type": "string"}, "kind": {"type": "string", "description": "site | app | dash"},
+         "agent": _AGENT, "name": {"type": "string"}, "kind": {"type": "string", "description": "site | app | dash"},
          "contact": {"type": "string"}, "message": {"type": "string"}, "notes": {"type": "string"}}}},
     {"name": "update_client_request", "description": "يغيّر حالة طلب عميل أو يضيف ملاحظة.",
      "inputSchema": {"type": "object", "required": ["id"], "properties": {
@@ -686,6 +871,35 @@ def _staff(db: Session) -> list[User]:
 
 
 def _mcp_call(name: str, a: dict, db: Session):
+    ag = _find_agent(db, a.get("agent")) if a.get("agent") else None
+    if a.get("agent") and ag is None:
+        _agent_or_error(db, a.get("agent"))
+    by = ag.name if ag else MCP_BY
+
+    if name == "whoami":
+        me = _agent_or_error(db, a.get("agent"))
+        others = [f"{x.name}: {x.job}" for x in db.scalars(select(Agent).order_by(Agent.id)).all() if x.id != me.id]
+        return {"name": me.name, "slug": me.slug, "job": me.job, "schedule": me.schedule, "paused": me.paused,
+                "rules": ["اسمك " + me.name + "، اكتبه في agent بكل أداة تستخدمها.",
+                          "كل اللي ترفعه (تقارير، مهام، عملاء) ينتظر موافقة الأونر. لا ترسل شي لعميل أو لأحد برا.",
+                          "في آخر التشغيل نادِ agent_checkin بنتيجة قصيرة."],
+                "other_agents": others}
+
+    if name == "agent_checkin":
+        me = _agent_or_error(db, a.get("agent"))
+        st = a.get("status") if a.get("status") in ("ok", "problem", "error") else "ok"
+        rid = a.get("report_id")
+        rid = int(rid) if isinstance(rid, (int, str)) and str(rid).isdigit() else None
+        num = lambda k: max(0, int(a.get(k) or 0)) if str(a.get(k) or 0).lstrip("-").isdigit() else 0
+        run = AgentRun(agent_id=me.id, status=st, result=str(a.get("result") or "")[:300], report_id=rid,
+                       leads=num("leads"), complaints=num("complaints"), problems=num("problems"))
+        db.add(run)
+        me.last_run_at = _dt.now(_tz.utc)
+        me.last_status, me.last_result, me.last_report_id = st, run.result, rid
+        me.runs = (me.runs or 0) + 1
+        db.commit()
+        return {"ok": True, "next_run": _next_run(me)}
+
     if name == "get_overview":
         return _portal_context(db) + "\n" + _emails_context(db)
 
@@ -706,7 +920,7 @@ def _mcp_call(name: str, a: dict, db: Session):
         res = {"report": a.get("report"), "task": {"tasks": a.get("tasks")}, "email": a.get("email")}.get(kind)
         if not res or (kind == "task" and not a.get("tasks")):
             raise ValueError(f"هذا طلب «{kind}»، عبّ الحقل المناسب له.")
-        items = _duet_items(kind, res, req.body, MCP_BY, _staff(db), m.get("incoming"), (res.get("to") if kind == "email" else "") or m.get("to", ""))
+        items = _duet_items(kind, res, req.body, by, _staff(db), m.get("incoming"), (res.get("to") if kind == "email" else "") or m.get("to", ""))
         for it in items:
             db.add(it)
         db.flush()
@@ -721,7 +935,7 @@ def _mcp_call(name: str, a: dict, db: Session):
     if name == "add_report":
         if not str(a.get("title") or "").strip() or not str(a.get("body") or "").strip():
             raise ValueError("اكتب عنوان التقرير ونصه.")
-        it = _duet_items("report", a, "", MCP_BY, [])[0]
+        it = _duet_items("report", a, "", by, [])[0]
         db.add(it)
         log_activity(db, None, "Claude Duet", f"تقرير جديد: {it.title}"[:300])
         db.commit()
@@ -762,7 +976,7 @@ def _mcp_call(name: str, a: dict, db: Session):
             log_activity(db, None, "مهمة جديدة من Claude", task.title)
             db.commit()
             return {"ok": True, "task_id": task.id, "assignee_found": m["assignee"] is not None or not a.get("assignee")}
-        items = _duet_items("task", {"tasks": [a]}, "", MCP_BY, staff)
+        items = _duet_items("task", {"tasks": [a]}, "", by, staff)
         db.add(items[0])
         log_activity(db, None, "Claude Duet", f"مهمة مقترحة: {items[0].title}"[:300])
         db.commit()
@@ -778,11 +992,12 @@ def _mcp_call(name: str, a: dict, db: Session):
     if name == "add_client_lead":
         r = ContactRequest(name=str(a["name"]).strip()[:120], kind=(str(a.get("kind") or "site").strip() or "site")[:20],
                            message=str(a["message"]).strip(), contact=str(a.get("contact") or "").strip()[:200],
-                           notes=str(a.get("notes") or "").strip())
+                           notes=str(a.get("notes") or "").strip(), agent=ag.name if ag else "",
+                           status="suggested" if ag else "new")
         db.add(r)
-        log_activity(db, None, "عميل محتمل من Claude", r.name)
+        log_activity(db, None, f"عميل محتمل من {by}", r.name)
         db.commit()
-        return {"ok": True, "id": r.id}
+        return {"ok": True, "id": r.id, "note": "ينتظر موافقة الأونر في قسم الوكلاء" if ag else ""}
 
     if name == "update_client_request":
         r = db.get(ContactRequest, int(a["id"]))

@@ -85,7 +85,8 @@ def send_request(data: ContactIn, request: Request, background: BackgroundTasks,
 
 @router.get("/admin/all", response_model=list[ContactOut])
 def list_requests(_: User = Depends(require_team), db: Session = Depends(get_db)):
-    rows = db.scalars(select(ContactRequest).order_by(ContactRequest.created_at.desc())).all()
+    # العملاء اللي لقاهم الوكلاء ما يطلعون هنا لين يعتمدهم الأونر (قسم الوكلاء)
+    rows = db.scalars(select(ContactRequest).where(ContactRequest.status != "suggested").order_by(ContactRequest.created_at.desc())).all()
     return [_out(r) for r in rows]
 
 
