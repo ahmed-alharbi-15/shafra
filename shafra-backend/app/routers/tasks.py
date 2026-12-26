@@ -663,6 +663,14 @@ def seed_agents() -> None:
                 a.traits = d["traits"]
             if any(":" not in str(h) for h in (a.run_hours or [])):  # الصيغة القديمة (ساعات بس)
                 a.run_hours, a.schedule = d["run_hours"], d["schedule"]
+        # عملاء رفعهم وكيل بدون اسم ونزلوا على طول في طلبات العملاء: يرجعون لـ «ينتظر موافقتك»
+        for r in db.scalars(select(ContactRequest).where(ContactRequest.status == "new", ContactRequest.notes.like("وكيل العملاء%"))).all():
+            if not r.agent:
+                r.agent, r.status = "وكيل العملاء", "suggested"
+        db.flush()
+        # عملاء وكلاء اعتُمدوا قبل ونزلوا في طلبات العملاء: ننقلهم لـ Claude Duet
+        for r in db.scalars(select(ContactRequest).where(ContactRequest.agent != "", ContactRequest.status == "new")).all():
+            _lead_to_duet(db, r)
         db.commit()
 
 
@@ -778,10 +786,32 @@ def agents_pending(_: User = Depends(require("useDuet")), db: Session = Depends(
     tasks = db.scalars(select(DuetItem).where(DuetItem.kind == "task", DuetItem.status == "pending", DuetItem.created_by.in_(names or ["-"]))
                        .order_by(DuetItem.created_at.desc())).all()
     leads = db.scalars(select(ContactRequest).where(ContactRequest.status == "suggested").order_by(ContactRequest.created_at.desc())).all()
+    tasks = [t for t in tasks if not (t.meta or {}).get("agent_ok")]  # المعتمد انتقل لـ Claude Duet
     return {"tasks": [{"id": t.id, "title": t.title, "reason": t.body, "agent": t.created_by, "project": (t.meta or {}).get("project"),
                        "priority": (t.meta or {}).get("priority"), "created_at": t.created_at} for t in tasks],
             "leads": [{"id": r.id, "name": r.name, "kind": r.kind, "message": r.message, "contact": r.contact, "notes": r.notes,
                        "agent": r.agent, "created_at": r.created_at} for r in leads]}
+
+
+def _lead_to_duet(db: Session, r: ContactRequest) -> None:
+    """عميل اعتمده الأونر → مهمة مقترحة في Claude Duet باسم العميل، وما يدخل طلبات العملاء"""
+    body = "\n".join(x for x in (r.message, f"التواصل: {r.contact}" if r.contact else "", r.notes) if x)
+    it = _duet_items("task", {"tasks": [{"title": f"عميل محتمل: {r.name}", "reason": body, "project": r.name, "client": r.name}]}, "", r.agent, [])[0]
+    it.meta = {**it.meta, "agent_ok": True, "lead_id": r.id}
+    r.status = "duet"
+    db.add(it)
+
+
+@agents_router.post("/tasks/{item_id}/approve")
+def agents_task_approve(item_id: int, user: User = Depends(require("useDuet")), db: Session = Depends(get_db)):
+    """اعتماد مهمة رفعها وكيل: تنتقل لـ Claude Duet، وما تنزل للفريق إلا لو اعتمدها الأونر من هناك"""
+    it = db.get(DuetItem, item_id)
+    if not it or it.kind != "task" or it.status != "pending" or (it.meta or {}).get("agent_ok") or it.created_by not in _agent_names(db):
+        raise HTTPException(status_code=404, detail="المهمة غير موجودة أو انحسم أمرها.")
+    it.meta = {**(it.meta or {}), "agent_ok": True}
+    log_activity(db, user, "اعتماد مهمة من وكيل", f"{it.title} ({it.created_by})"[:300])
+    db.commit()
+    return {"ok": True}
 
 
 @agents_router.post("/leads/{lead_id}/approve")
@@ -789,7 +819,7 @@ def agents_lead_approve(lead_id: int, user: User = Depends(require("useDuet")), 
     r = db.get(ContactRequest, lead_id)
     if not r or r.status != "suggested":
         raise HTTPException(status_code=404, detail="العميل غير موجود أو انحسم أمره.")
-    r.status = "new"
+    _lead_to_duet(db, r)
     log_activity(db, user, "اعتماد عميل من وكيل", f"{r.name} ({r.agent})"[:300])
     db.commit()
     return {"ok": True}
@@ -859,7 +889,8 @@ def agents_history(agent_id: int, _: User = Depends(require("useDuet")), db: Ses
         raise HTTPException(status_code=404, detail="الوكيل غير موجود.")
     runs = db.scalars(select(AgentRun).where(AgentRun.agent_id == a.id).order_by(AgentRun.created_at.desc()).limit(60)).all()
     leads = db.scalars(select(ContactRequest).where(ContactRequest.agent == a.name)).all()
-    duet = db.scalars(select(DuetItem).where(DuetItem.created_by == a.name, DuetItem.kind.in_(["report", "task", "email"]))).all()
+    duet = [d for d in db.scalars(select(DuetItem).where(DuetItem.created_by == a.name, DuetItem.kind.in_(["report", "task", "email"]))).all()
+            if not (d.meta or {}).get("lead_id")]  # العميل محسوب لحاله
     msgs = db.scalars(select(AgentMessage).where(AgentMessage.agent_id == a.id)).all()
     aware = lambda d: d if d is None or d.tzinfo else d.replace(tzinfo=_tz.utc)
     events = []
@@ -867,6 +898,8 @@ def agents_history(agent_id: int, _: User = Depends(require("useDuet")), db: Ses
         events.append({"type": "lead", "id": r.id, "title": r.name, "status": "pending" if r.status == "suggested" else "approved", "at": aware(r.created_at)})
     for d in duet:
         st = {"pending": "pending", "approved": "approved", "rejected": "rejected"}.get(d.status, "")
+        if st == "pending" and (d.meta or {}).get("agent_ok"):
+            st = "approved"
         events.append({"type": d.kind, "id": d.id, "title": d.title, "status": st, "at": aware(d.created_at)})
     for m in msgs:
         events.append({"type": "chat", "id": m.id, "title": m.text[:200], "status": "", "at": aware(m.created_at)})
@@ -956,7 +989,7 @@ MCP_TOOLS = [
      "inputSchema": {"type": "object", "required": ["title"], "properties": {**_TASK_PROPS, "agent": _AGENT, "direct": {"type": "boolean", "default": False}}}},
     {"name": "list_client_requests", "description": "طلبات العملاء (من صفحة تواصل أو اللي انضافت كعملاء محتملين).",
      "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "enum": sorted(REQUEST_STATUSES)}}}},
-    {"name": "add_client_lead", "description": "يضيف عميل محتمل. لو أرسلت agent ينزل في «ينتظر موافقتك» بقسم الوكلاء لين يعتمده الأونر.",
+    {"name": "add_client_lead", "description": "يضيف عميل محتمل. ينزل في «ينتظر موافقتك» بقسم الوكلاء، ولو اعتمده الأونر ينتقل لـ Claude Duet. ما يدخل طلبات العملاء.",
      "inputSchema": {"type": "object", "required": ["name", "message"], "properties": {
          "agent": _AGENT, "name": {"type": "string"}, "kind": {"type": "string", "description": "site | app | dash"},
          "contact": {"type": "string"}, "message": {"type": "string"}, "notes": {"type": "string"}}}},
@@ -1124,12 +1157,13 @@ def _mcp_call(name: str, a: dict, db: Session):
     if name == "add_client_lead":
         r = ContactRequest(name=str(a["name"]).strip()[:120], kind=(str(a.get("kind") or "site").strip() or "site")[:20],
                            message=str(a["message"]).strip(), contact=str(a.get("contact") or "").strip()[:200],
-                           notes=str(a.get("notes") or "").strip(), agent=ag.name if ag else "",
-                           status="suggested" if ag else "new")
+                           notes=str(a.get("notes") or "").strip(), status="suggested")
+        # أي عميل يجي من Claude ينتظر موافقة الأونر، حتى لو الوكيل ما كتب اسمه
+        r.agent = ag.name if ag else ("وكيل العملاء" if r.notes.startswith("وكيل العملاء") else "Claude")
         db.add(r)
         log_activity(db, None, f"عميل محتمل من {by}", r.name)
         db.commit()
-        return {"ok": True, "id": r.id, "note": "ينتظر موافقة الأونر في قسم الوكلاء" if ag else ""}
+        return {"ok": True, "id": r.id, "note": "ينتظر موافقة الأونر في قسم الوكلاء"}
 
     if name == "update_client_request":
         r = db.get(ContactRequest, int(a["id"]))
@@ -1138,6 +1172,8 @@ def _mcp_call(name: str, a: dict, db: Session):
         if a.get("status"):
             if a["status"] not in REQUEST_STATUSES:
                 raise ValueError("حالة غير معروفة.")
+            if r.status in ("suggested", "duet"):
+                raise ValueError("هذا عميل محتمل من وكيل، قراره عند الأونر. تقدر تضيف ملاحظة بس.")
             r.status = a["status"]
             r.is_read = True
         if a.get("notes") is not None:

@@ -500,6 +500,7 @@
         </div>
         <div class="ag-box">
           <h3 style="margin: 0; font-size: 17px; font-weight: 700">ينتظر موافقتك <span id="ag-pend-n" class="dt-chip"></span></h3>
+          <p style="margin: 0; color: #9AA1AC; font-size: 13px">اللي تعتمده ينتقل لـ Claude Duet ← المهام المقترحة.</p>
           <div id="ag-pending" style="display: flex; flex-direction: column; gap: 10px"></div>
         </div>
         <div class="ag-box">
@@ -1664,9 +1665,9 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
   }
   function renderAll() { renderTasks(); renderReports(); renderEmails(); }
 
-  // شغل الوكلاء (تقاريرهم ومهامهم) يطلع في قسم الوكلاء بس، مو هنا
+  // شغل الوكلاء يطلع في قسم الوكلاء، ويجي هنا بس اللي وافقت عليه (meta.agent_ok)
   var agentNames = [];
-  function vis() { return items.filter(function (i) { return agentNames.indexOf(i.created_by) < 0; }); }
+  function vis() { return items.filter(function (i) { return agentNames.indexOf(i.created_by) < 0 || !!(i.meta || {}).agent_ok; }); }
   function load() {
     return Promise.all([Auth.request('/api/duet'), Auth.request('/api/agents').catch(function () { return []; })])
       .then(function (res) { items = res[0] || []; agentNames = (res[1] || []).map(function (a) { return a.name; }); renderAll(); }).catch(function (e) { showErr(e.message || 'ما قدرنا نجيب بيانات Claude Duet.'); });
@@ -1984,7 +1985,7 @@ if (Auth.guard({ staff: true })) PortalData.ready.then(function () {
     if ((b = e.target.closest('[data-ag-pause]'))) { act(Auth.request('/api/agents/' + b.getAttribute('data-ag-pause'), { method: 'PATCH', body: { paused: b.getAttribute('data-on') === '1' } })); return; }
     if ((b = e.target.closest('[data-lead-ok]'))) { act(Auth.request('/api/agents/leads/' + b.getAttribute('data-lead-ok') + '/approve', { method: 'POST' })); return; }
     if ((b = e.target.closest('[data-lead-no]'))) { act(Auth.request('/api/agents/leads/' + b.getAttribute('data-lead-no') + '/reject', { method: 'POST' })); return; }
-    if ((b = e.target.closest('[data-task-ok]'))) { act(Auth.request('/api/duet/' + b.getAttribute('data-task-ok') + '/approve', { method: 'POST' })); return; }
+    if ((b = e.target.closest('[data-task-ok]'))) { act(Auth.request('/api/agents/tasks/' + b.getAttribute('data-task-ok') + '/approve', { method: 'POST' })); return; }
     if ((b = e.target.closest('[data-task-no]'))) { act(Auth.request('/api/duet/' + b.getAttribute('data-task-no') + '/reject', { method: 'POST' })); return; }
   });
   var form = document.getElementById('ag-form');
