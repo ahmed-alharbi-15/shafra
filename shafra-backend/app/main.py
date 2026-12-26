@@ -33,9 +33,6 @@ def migrate_schema() -> None:
     ts = "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"
     task_cols = {c["name"] for c in inspect(engine).get_columns("tasks")}
     ob_cols = {c["name"] for c in inspect(engine).get_columns("obligations")}
-    req_cols = {c["name"] for c in inspect(engine).get_columns("contact_requests")}
-    ag_cols = {c["name"] for c in inspect(engine).get_columns("agents")}
-    msg_cols = {c["name"] for c in inspect(engine).get_columns("agent_messages")}
     with engine.begin() as conn:
         if "assignee2_id" not in task_cols:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN assignee2_id INTEGER"))
@@ -47,15 +44,6 @@ def migrate_schema() -> None:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN link VARCHAR(500)"))
         if "folder_id" not in task_cols:
             conn.execute(text("ALTER TABLE tasks ADD COLUMN folder_id INTEGER"))
-        for col, typ in (("title", "VARCHAR(60) DEFAULT ''"), ("quote", "VARCHAR(300) DEFAULT ''"),
-                         ("traits", "JSON"), ("color", "VARCHAR(9) DEFAULT '#B8F34A'"),
-                         ("room_seen", "INTEGER DEFAULT 0"), ("room_done", "INTEGER DEFAULT 0")):
-            if col not in ag_cols:
-                conn.execute(text(f"ALTER TABLE agents ADD COLUMN {col} {typ}"))
-        if "fired" not in msg_cols:
-            conn.execute(text("ALTER TABLE agent_messages ADD COLUMN fired JSON"))
-        if "agent" not in req_cols:
-            conn.execute(text("ALTER TABLE contact_requests ADD COLUMN agent VARCHAR(40) DEFAULT ''"))
         if "currency" not in ob_cols:  # الالتزامات القديمة انكتبت بالريال
             conn.execute(text("ALTER TABLE obligations ADD COLUMN currency VARCHAR(3) DEFAULT 'SAR'"))
         if "last_login_at" not in cols:
@@ -78,7 +66,6 @@ def migrate_schema() -> None:
         db.execute(text("UPDATE income SET cat = 'site' WHERE cat = 'student'"))
         db.execute(text("UPDATE contact_requests SET kind = 'other' WHERE kind = 'student'"))
         db.commit()
-    tasks.seed_agents()
     with SessionLocal() as db:
         row = db.get(AppMeta, "schema_version")
         if row is None:
@@ -151,7 +138,6 @@ app.include_router(people.router)
 app.include_router(tasks.router)
 app.include_router(tasks.duet_router)
 app.include_router(tasks.mcp_router)
-app.include_router(tasks.agents_router)
 app.include_router(income.router)
 app.include_router(income.obligations_router)
 app.include_router(works.router)

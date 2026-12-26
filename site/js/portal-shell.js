@@ -31,7 +31,6 @@
     duet: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"></path><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"></path>',
     obligations: '<rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M9 8h6M9 12h6M9 16h4"></path>',
     activity: '<path d="M3 12h4l3-8 4 16 3-8h4"></path>',
-    agents: '<rect x="5" y="7" width="14" height="11" rx="3"></rect><path d="M12 3v4M9 12h.01M15 12h.01M9.5 15.5h5"></path><path d="M3 11v3M21 11v3"></path>',
     user: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-4 4-6 8-6s7 2 8 6"></path>'
   };
   const ITEMS = [
@@ -43,7 +42,6 @@
     { k: 'overview', label: 'نظرة عامة', href: 'accounts.html#overview', tab: 'overview', need: canAcc },
     { k: 'requests', label: 'طلبات العملاء', href: 'accounts.html#requests-admin', tab: 'requests-admin', count: 'count-requests', need: canReq },
     { k: 'money', label: 'الحسابات والدخل', href: 'accounts.html#income-admin', tab: 'income-admin', count: 'count-money', need: canAcc },
-    { k: 'agents', label: 'الوكلاء', href: 'accounts.html#agents-admin', tab: 'agents-admin', need: canDuet },
     { k: 'duet', label: 'Claude Duet', href: 'accounts.html#duet-admin', tab: 'duet-admin', need: canDuet },
     { k: 'obligations', label: 'الالتزامات', href: 'accounts.html#obligations-admin', tab: 'obligations-admin', need: canOb },
     { k: 'works', label: 'الأعمال المعروضة', href: 'accounts.html#works-admin', tab: 'works-admin', need: canAcc },

@@ -42,10 +42,6 @@ class Settings(BaseSettings):
     # ربط Claude كـ connector (مجاني ضمن اشتراكك): نص سري طويل، رابط الـ connector يصير /mcp/<MCP_SECRET>
     MCP_SECRET: str = ""
 
-    # مهمة «مجيب الغرفة» في claude.ai/code/routines (API trigger): لو موجودين، الوكيل يرد أول ما تناديه في الغرفة
-    ROOM_FIRE_URL: str = ""
-    ROOM_FIRE_TOKEN: str = ""
-
     @property
     def database_url(self) -> str:
         url = self.DATABASE_URL
