@@ -66,6 +66,7 @@ def migrate_schema() -> None:
         db.execute(text("UPDATE income SET cat = 'site' WHERE cat = 'student'"))
         db.execute(text("UPDATE contact_requests SET kind = 'other' WHERE kind = 'student'"))
         db.commit()
+    tasks.seed_office()
     with SessionLocal() as db:
         row = db.get(AppMeta, "schema_version")
         if row is None:
@@ -138,6 +139,7 @@ app.include_router(people.router)
 app.include_router(tasks.router)
 app.include_router(tasks.duet_router)
 app.include_router(tasks.mcp_router)
+app.include_router(tasks.office_router)
 app.include_router(income.router)
 app.include_router(income.obligations_router)
 app.include_router(works.router)

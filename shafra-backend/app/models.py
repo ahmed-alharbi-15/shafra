@@ -108,6 +108,42 @@ class DuetItem(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class OfficeRequest(Base):
+    """طلب مكتوب لغرفة في «المكتب» (أو تحويل من غرفة لغرفة بعد القبول) — الأونرز بس"""
+
+    __tablename__ = "office_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    room: Mapped[str] = mapped_column(String(12), index=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(10), default="new", index=True)  # new | working | done
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # العنصر المقبول اللي حوّل هالطلب
+    reply: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OfficeItem(Base):
+    """شي سلّمته غرفة وينتظر قرار الأونر: محل، ملف عميل، فكرة، سكربت"""
+
+    __tablename__ = "office_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    room: Mapped[str] = mapped_column(String(12), index=True)
+    # pending | accepted (انتقل للي بعده) | sent (ملف مقبول ينتظر العميل) | started (العميل وافق) | ready | archived | deleted
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    by: Mapped[str] = mapped_column(String(80), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    batch: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)  # رقم الطلب: قبول واحد يحذف باقي دفعته
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class Obligation(Base):
     """التزام على الشركة (اشتراك/دومين/استضافة...) — للأونر بس"""
 
