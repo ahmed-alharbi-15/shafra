@@ -3,5 +3,18 @@
   "framework": null,
   "buildCommand": "",
   "installCommand": "",
-  "outputDirectory": "site"
+  "outputDirectory": "site",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "shafra-taupe.vercel.app"
+        }
+      ],
+      "destination": "https://shfraah.com/:path*",
+      "permanent": false
+    }
+  ]
 }
