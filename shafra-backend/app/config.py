@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""
-    SITE_URL: str = "https://shafra-taupe.vercel.app"  # لروابط الدعوات في الإيميل
+    SITE_URL: str = "https://shfraah.com"  # لروابط الدعوات في الإيميل
     NOTIFY_EMAIL: str = ""  # يوصله إيميل عند كل طلب جديد من صفحة تواصل
 
     # Claude Duet (مساعد الأونرز): مفتاح Claude API يتحط في متغيرات البيئة على Render فقط
@@ -53,7 +53,10 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> list[str]:
-        return [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        # الدومين الرسمي مسموح دايم، حتى لو ما انضاف في متغيرات Render
+        always = ["https://shfraah.com", "https://www.shfraah.com", "https://shafra-taupe.vercel.app"]
+        extra = [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        return list(dict.fromkeys(always + extra))
 
     @property
     def owner_profiles(self) -> dict[str, dict]:

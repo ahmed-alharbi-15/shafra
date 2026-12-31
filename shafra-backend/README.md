@@ -16,7 +16,7 @@ FastAPI + PostgreSQL على Render. مطابق لـ «عقد الـ API» في `
 |---|---|
 | `DATABASE_URL` | Internal Database URL من صفحة قاعدة البيانات |
 | `SECRET_KEY` | نص عشوائي طويل |
-| `CORS_ORIGINS` | `https://shafra-taupe.vercel.app` |
+| `CORS_ORIGINS` | `https://shfraah.com` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | حساب الـ Owner الأول |
 | `OWNER2_EMAIL` / `OWNER2_PASSWORD` / `OWNER2_NAME` | حساب الـ Owner الثاني (اختياري) |
 | `PYTHON_VERSION` | `3.12.7` |

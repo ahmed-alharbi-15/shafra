@@ -9,4 +9,4 @@ Disallow: /profile.html
 Disallow: /account.html
 Disallow: /404.html
 
-Sitemap: https://shafra-taupe.vercel.app/sitemap.xml
+Sitemap: https://shfraah.com/sitemap.xml
