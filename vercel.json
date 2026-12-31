@@ -6,14 +6,25 @@
   "outputDirectory": "site",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [
         {
           "type": "host",
           "value": "shafra-taupe.vercel.app"
         }
       ],
-      "destination": "https://shfraah.com/:path*",
+      "destination": "https://shfraah.com/",
+      "permanent": false
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "shafra-taupe.vercel.app"
+        }
+      ],
+      "destination": "https://shfraah.com/$1",
       "permanent": false
     }
   ]
